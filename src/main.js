@@ -17,11 +17,22 @@ import { renderHud, renderRosterBar, renderTopBar } from './ui/hud.js';
 
 const app = document.getElementById('app');
 app.innerHTML = `
+  <div class="rotate-overlay" role="alert">
+    <div class="rotate-icon">📱↻</div>
+    <div class="rotate-title">請將手機橫向放置</div>
+    <div class="rotate-desc">《烈焰戰棋》限制為橫向畫面遊玩，旋轉裝置後即可開始。</div>
+  </div>
   <div class="app-shell">
     <div class="top-bar" id="top-bar"></div>
-    <div class="roster-bar" id="roster-bar"></div>
-    <div class="board-wrap" id="board-wrap"></div>
-    <div class="hud-panel" id="hud-panel"></div>
+    <div class="main-stage">
+      <div class="board-column">
+        <div class="board-wrap" id="board-wrap"></div>
+      </div>
+      <div class="side-column">
+        <div class="roster-bar" id="roster-bar"></div>
+        <div class="hud-panel" id="hud-panel"></div>
+      </div>
+    </div>
   </div>
 `;
 
