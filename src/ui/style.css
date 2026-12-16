@@ -77,7 +77,7 @@ body {
 .app-shell {
   width: 100%;
   height: 100dvh;
-  max-width: 1040px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 8px 12px;
   display: flex;
@@ -197,7 +197,7 @@ body {
 .board-wrap {
   height: 100%;
   max-height: 100%;
-  max-width: 54vw;
+  max-width: 48vw;
   aspect-ratio: 1 / 1;
 }
 
@@ -205,19 +205,19 @@ body {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
-  gap: 0;
+  gap: 1px;
   width: 100%;
   height: 100%;
   background: #0f172a;
   border: 2px solid #475569;
   border-radius: 8px;
   overflow: hidden;
-  padding: 0;
+  padding: 1px;
 }
 
 .side-column {
   flex: 1 1 auto;
-  min-width: 0;
+  min-width: 340px;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -279,11 +279,12 @@ body {
 .hero-cards {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
 .hero-card {
+  min-width: 0;
   background: #0f172a;
   border: 1px solid var(--panel-border);
   border-radius: 6px;
@@ -451,10 +452,10 @@ body {
   gap: 3px;
 }
 
-/* 棋盤格底圖與疊層（無縫連接） */
+/* 棋盤格底圖與疊層（細接縫格線） */
 .tile {
   position: relative;
-  border-radius: 0;
+  border-radius: 2px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -462,7 +463,6 @@ body {
   cursor: pointer;
   overflow: hidden;
   border: none;
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
 }
 
 .tile-bg {
@@ -527,11 +527,15 @@ body {
 
 .intent-badge {
   position: absolute;
-  top: 1px;
-  right: 1px;
+  top: 2px;
+  right: 2px;
+  max-width: calc(100% - 19px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: rgba(185, 28, 28, 0.92);
   color: #fff;
-  font-size: 0.58rem;
+  font-size: 0.56rem;
   font-weight: 700;
   padding: 1px 3px;
   border-radius: 3px;
@@ -1057,18 +1061,20 @@ body {
 
 .unit-order {
   position: absolute;
-  top: -3px;
-  left: -3px;
+  top: 2px;
+  left: 2px;
+  z-index: 4;
   background: #facc15;
   color: #111827;
-  font-size: 0.6rem;
+  font-size: 0.62rem;
   font-weight: 800;
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
 }
 
 /* 手機橫向緊湊自適應（高度 <= 520px） */

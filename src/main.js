@@ -17,8 +17,10 @@ import {
   findShortestPath,
   getAttackableTargets,
   getReachableTiles,
+  getTile,
   getUnitAt
 } from './engine/pathfinding.js';
+import { calculateCombatPreviewNumbers } from './engine/combatMath.js';
 import { getEnemyLockedAttackTiles } from './engine/enemyAi.js';
 import { preloadAllAssets } from './ui/assets.js';
 import { playBoardEffects, renderBoard } from './ui/boardRenderer.js';
@@ -162,7 +164,11 @@ function renderAll() {
       restartBattle();
     }
   );
-  renderBoard(boardWrapEl, state, handleTileClick, { activeEnemyId, unitActions });
+  renderBoard(boardWrapEl, state, handleTileClick, {
+    activeEnemyId,
+    unitActions,
+    hideMovePreview: isAnimating
+  });
   renderHud(hudPanelEl, state, {
     onSelectHero: (heroId) => {
       if (isAnimating) return;
@@ -189,14 +195,12 @@ function renderAll() {
       const preview = state.pendingPreview;
       const attacker = state.heroes.find((h) => h.id === preview.attackerId);
       const defender = state.enemies.find((e) => e.id === preview.targetId);
-      const events = executeAttack(state, preview.attackerId, preview.targetPos);
-      if (!events) return;
 
       isAnimating = true;
+      // 1. 先播放角色攻擊／受擊動作與面對面戰鬥動畫
       unitActions[attacker.id] = 'attack';
       unitActions[defender.id] = 'hurt';
       renderAll();
-      playBoardEffects(boardWrapEl, events);
 
       const note =
         preview.pushDistance > 0
@@ -211,10 +215,13 @@ function renderAll() {
         isSweep: false
       });
 
+      // 2. 動畫結束後再正式結算傷害與推擠，並於棋盤播放扣血飄字
+      const events = executeAttack(state, preview.attackerId, preview.targetPos);
       delete unitActions[attacker.id];
       delete unitActions[defender.id];
       isAnimating = false;
       renderAll();
+      if (events) playBoardEffects(boardWrapEl, events);
 
       if (state.result) {
         await showPhaseBanner({
@@ -321,35 +328,42 @@ async function runAnimatedEnemyTurn() {
       const enemy = state.enemies.find((e) => e.id === enemyId);
       activeEnemyId = enemyId;
       renderAll();
-      await sleep(260);
+      await sleep(240);
 
-      const events = executeSingleEnemyAction(state, enemyId);
-      const dmgEvent = events.find((e) => e.type === 'damage');
-      const victim = dmgEvent
-        ? state.heroes.find((h) => h.id === dmgEvent.unitId) ??
-          state.enemies.find((e) => e.id === dmgEvent.unitId)
-        : null;
+      // 先預判本次攻擊是否命中單位，先播放攻擊動畫再結算傷害
+      const locked = enemy ? getEnemyLockedAttackTiles(enemy, state.map.width, state.map.height) : [];
+      let previewVictim = null;
+      let previewDmg = 0;
+      if (locked.length > 0) {
+        const v = getUnitAt(state, locked[0].x, locked[0].y);
+        if (v) {
+          previewVictim = v;
+          const vTile = getTile(state, v.x, v.y);
+          previewDmg = calculateCombatPreviewNumbers(enemy, v, vTile).damage;
+        }
+      }
 
-      if (enemy) unitActions[enemy.id] = 'attack';
-      if (victim) unitActions[victim.id] = 'hurt';
-      renderAll();
-      playBoardEffects(boardWrapEl, events);
-
-      if (enemy && victim && dmgEvent) {
+      if (enemy && previewVictim && previewDmg > 0) {
+        unitActions[enemy.id] = 'attack';
+        unitActions[previewVictim.id] = 'hurt';
+        renderAll();
         await showCutin({
           attacker: enemy,
-          defender: victim,
+          defender: previewVictim,
           skillName: enemy.attack.name,
-          damage: dmgEvent.amount,
+          damage: previewDmg,
           note: '',
           isSweep: false
         }, 1050);
-      } else {
-        await sleep(480);
       }
 
+      const events = executeSingleEnemyAction(state, enemyId);
       if (enemy) delete unitActions[enemy.id];
-      if (victim) delete unitActions[victim.id];
+      if (previewVictim) delete unitActions[previewVictim.id];
+      renderAll();
+      playBoardEffects(boardWrapEl, events);
+      await sleep(420);
+
       if (state.result) break;
     }
 
@@ -365,6 +379,18 @@ async function runAnimatedEnemyTurn() {
         showRestart: true
       }, 0);
       return;
+    }
+
+    if (state.lastTurnReinforcements?.length > 0) {
+      renderAll();
+      const desc = state.lastTurnReinforcements
+        .map((r) => `${r.name} 登場於 (${r.x},${r.y})`)
+        .join('、');
+      await showPhaseBanner({
+        tone: 'enemy',
+        title: '⚠ 敵軍增援登場！',
+        subtitle: `第 ${state.turn} 回合：${desc}`
+      }, 1300);
     }
 
     await animateEnemyMoves(moveRecords);

@@ -179,6 +179,7 @@ export function runEnemyIntentPhase(state) {
   state.phase = 'ENEMY_INTENT';
 
   // 檢查本回合增援（規格書 3.2 / 6.2）
+  state.lastTurnReinforcements = [];
   const arriving = state.pendingReinforcements.filter((r) => r.turn === state.turn);
   state.pendingReinforcements = state.pendingReinforcements.filter((r) => r.turn !== state.turn);
 
@@ -190,6 +191,7 @@ export function runEnemyIntentPhase(state) {
       const order = state.enemies.filter((e) => e.alive).length + 1;
       const unit = makeEnemyInstance(rein.type, spawnPos, state.nextEnemySeq++, order);
       state.enemies.push(unit);
+      state.lastTurnReinforcements.push({ name: unit.name, x: spawnPos.x, y: spawnPos.y });
       state.logs.push(`第 ${state.turn} 回合增援：${unit.name} 登場於 (${spawnPos.x},${spawnPos.y})`);
     }
   }

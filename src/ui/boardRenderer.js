@@ -20,7 +20,7 @@ const TERRAIN_FALLBACK_ICON = {
 };
 
 export function renderBoard(container, state, onTileClick, options = {}) {
-  const { activeEnemyId = null, unitActions = {} } = options;
+  const { activeEnemyId = null, unitActions = {}, hideMovePreview = false } = options;
   container.innerHTML = '';
   const grid = document.createElement('div');
   grid.className = 'board-grid';
@@ -29,7 +29,7 @@ export function renderBoard(container, state, onTileClick, options = {}) {
   const reachableSet = new Set();
   const attackableSet = new Set();
 
-  if (selectedHero && state.phase === 'PLAYER_TURN') {
+  if (selectedHero && state.phase === 'PLAYER_TURN' && !hideMovePreview) {
     if (!selectedHero.hasMoved) {
       for (const p of getReachableTiles(state, selectedHero)) {
         reachableSet.add(`${p.x},${p.y}`);
