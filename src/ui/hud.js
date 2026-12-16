@@ -30,6 +30,7 @@ export function renderTopBar(container, state, options = {}) {
           戰鬥特寫：${cutinEnabled ? '開' : '關'}
         </button>
         <button class="badge badge-btn badge-help" id="btn-open-help">戰鬥說明</button>
+        <a class="badge badge-btn" href="./rig-demo.html" style="text-decoration:none;">2D骨架測試</a>
       </div>
     </div>
     <div class="mission-text">
