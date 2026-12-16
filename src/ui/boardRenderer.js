@@ -63,10 +63,15 @@ export function renderBoard(container, state, onTileClick, options = {}) {
     intentMap.get(key).push(it);
   }
 
-  // 攻擊預覽：推擠落點與新紅格
+  // 攻擊預覽：目標傷害、擊殺特效、推擠落點與新紅格
   const preview = state.pendingPreview;
+  const targetPreviewKey = preview ? `${preview.targetPos.x},${preview.targetPos.y}` : null;
   const pushLandingKey = preview?.pushSim ? `${preview.pushSim.to.x},${preview.pushSim.to.y}` : null;
   const pushHasCollision = Boolean(preview?.pushSim?.collision);
+  const blockerCollisionKey =
+    preview?.pushSim?.collision?.type === 'unit'
+      ? `${preview.pushSim.collision.x},${preview.pushSim.collision.y}`
+      : null;
   const newIntentSet = new Set(
     (preview?.newEnemyIntentTiles ?? []).map((t) => `${t.x},${t.y}`)
   );
@@ -128,12 +133,33 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         el.appendChild(badge);
       }
 
-      // 3. 推擠落點與新紅格預覽
-      if (pushLandingKey === key) {
+      // 3. 目標傷害／擊殺預覽、推擠落點與新紅格預覽
+      if (targetPreviewKey === key && preview) {
+        if (preview.targetWillDie) el.classList.add('is-lethal-target');
+        const dmgTag = document.createElement('span');
+        dmgTag.className = `preview-dmg-tag ${preview.targetWillDie ? 'is-lethal' : ''}`;
+        dmgTag.textContent = preview.targetWillDie
+          ? `⚔-${preview.damage} 💀擊殺`
+          : `⚔-${preview.damage}`;
+        el.appendChild(dmgTag);
+      }
+
+      if (pushLandingKey === key && preview?.pushSim) {
         el.classList.add(pushHasCollision ? 'is-push-collision' : 'is-push-landing');
         const tag = document.createElement('span');
         tag.className = 'preview-tag';
-        tag.textContent = pushHasCollision ? '撞擊1' : '落點';
+        const targetColDmg = preview.pushSim.collisionDamages
+          .filter((d) => d.unitId === preview.targetId)
+          .reduce((s, d) => s + d.amount, 0);
+        tag.textContent = pushHasCollision ? `💥撞-${targetColDmg}` : '落點';
+        el.appendChild(tag);
+      }
+
+      if (blockerCollisionKey === key && preview?.pushSim) {
+        el.classList.add('is-push-collision');
+        const tag = document.createElement('span');
+        tag.className = 'preview-tag';
+        tag.textContent = '💥撞-1';
         el.appendChild(tag);
       }
 

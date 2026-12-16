@@ -17,8 +17,14 @@ const PHASE_LABEL = {
 };
 
 export function renderTopBar(container, state, options = {}) {
-  const { activeEnemyName = null, cutinEnabled = true, onToggleCutin = null, onOpenHelp = null } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.0.7 v07';
+  const {
+    activeEnemyName = null,
+    cutinEnabled = true,
+    onToggleCutin = null,
+    onOpenHelp = null,
+    onOpenRoster = null
+  } = options;
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.7 v08';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
@@ -31,6 +37,7 @@ export function renderTopBar(container, state, options = {}) {
         <span class="badge">第 ${state.turn} / ${state.stage.turnLimit} 回合</span>
         <span class="badge badge-phase">${phaseText}</span>
         <span class="badge badge-guardian">守護值 ${state.guardian} / ${state.guardianMax}</span>
+        <button class="badge badge-btn" id="btn-open-roster">更換出戰</button>
         <button class="badge badge-btn" id="btn-toggle-cutin" title="切換面對面戰鬥畫面">
           戰鬥特寫：${cutinEnabled ? '開' : '關'}
         </button>
@@ -49,35 +56,57 @@ export function renderTopBar(container, state, options = {}) {
   if (onOpenHelp) {
     container.querySelector('#btn-open-help')?.addEventListener('click', onOpenHelp);
   }
+  if (onOpenRoster) {
+    container.querySelector('#btn-open-roster')?.addEventListener('click', onOpenRoster);
+  }
 }
 
-export function renderRosterBar(container, selectedHeroIds, onToggleHero, onApplyRoster) {
-  const chips = ALL_HERO_IDS.map((id) => {
+/**
+ * 開戰前 4 選 3 置中放大選角視窗（選中＝attack 圖、未選中＝idle 圖）
+ */
+export function renderPreBattleModal(container, isOpen, selectedHeroIds, onToggleHero, onStartBattle) {
+  if (!isOpen) {
+    container.innerHTML = '';
+    container.classList.remove('is-open');
+    return;
+  }
+
+  container.classList.add('is-open');
+  const cardsHtml = ALL_HERO_IDS.map((id) => {
     const def = HERO_DEFS[id];
     const active = selectedHeroIds.includes(id);
-    const pFile = getPortraitFile(id);
-    const avatarHtml = isAssetAvailable(pFile)
-      ? `<img class="chip-portrait" src="${getAssetUrl(pFile)}" alt="${def.name}" />`
-      : '';
+    const spriteFile = getUnitSpriteFile(id, active ? 'attack' : 'idle');
+    const spriteHtml = isAssetAvailable(spriteFile)
+      ? `<img class="prebattle-sprite" src="${getAssetUrl(spriteFile)}" alt="${def.name}" />`
+      : `<div class="prebattle-fallback" style="background:${def.color}">${def.shortLabel}</div>`;
+
     return `
-      <button class="roster-chip ${active ? 'active' : ''}" data-hero-id="${id}">
-        ${avatarHtml}
-        <span>${def.name}（${def.weaponLabel}）</span>
+      <button class="prebattle-hero-card ${active ? 'active' : ''}" data-hero-id="${id}">
+        <div class="prebattle-badge">${active ? '✓ 已出戰' : '點擊選擇'}</div>
+        <div class="prebattle-sprite-wrap">${spriteHtml}</div>
+        <div class="prebattle-name">${def.name}（${def.weaponLabel}）</div>
+        <div class="prebattle-stats">HP ${def.maxHp}｜移動 ${def.move}</div>
+        <div class="prebattle-skill">${def.attack.name}（射程 ${def.attack.minRange}-${def.attack.maxRange}、傷 ${def.attack.damage}）</div>
       </button>
     `;
   }).join('');
 
   container.innerHTML = `
-    <div class="roster-choices">${chips}</div>
-    <button class="btn btn-accent" id="btn-apply-roster" ${selectedHeroIds.length !== 3 ? 'disabled' : ''}>
-      切換出戰 (${selectedHeroIds.length}/3)
-    </button>
+    <div class="prebattle-card" role="dialog" aria-label="選擇出戰英雄">
+      <div class="prebattle-title">⚔ 選擇出戰英雄（請選 3 位，目前已選 ${selectedHeroIds.length}/3）</div>
+      <div class="prebattle-grid">${cardsHtml}</div>
+      <div class="prebattle-actions">
+        <button class="btn btn-primary prebattle-start-btn" id="btn-start-battle" ${
+          selectedHeroIds.length !== 3 ? 'disabled' : ''
+        }>開始戰鬥（${selectedHeroIds.length}/3）</button>
+      </div>
+    </div>
   `;
 
   container.querySelectorAll('[data-hero-id]').forEach((btn) => {
     btn.addEventListener('click', () => onToggleHero(btn.dataset.heroId));
   });
-  container.querySelector('#btn-apply-roster')?.addEventListener('click', onApplyRoster);
+  container.querySelector('#btn-start-battle')?.addEventListener('click', onStartBattle);
 }
 
 export function renderHud(container, state, handlers) {
@@ -114,11 +143,18 @@ export function renderHud(container, state, handlers) {
         ? '｜目標將被擊倒，意圖移除'
         : '';
 
+    const targetColDmg = preview.pushSim
+      ? preview.pushSim.collisionDamages
+          .filter((d) => d.unitId === preview.targetId)
+          .reduce((s, d) => s + d.amount, 0)
+      : 0;
+    const lethalText = preview.targetWillDie ? ' <span class="lethal-badge">💀 可擊殺目標</span>' : '';
+
     previewHtml = `
       <div class="preview-box">
-        <div class="preview-title">攻擊預覽：${attacker.name}「${attacker.attack.name}」→ ${target.name}</div>
+        <div class="preview-title">攻擊預覽：${attacker.name}「${attacker.attack.name}」→ ${target.name}${lethalText}</div>
         <div class="preview-details">
-          確定傷害：<b>${preview.damage}</b>（${triText}${coverText}）<br/>
+          攻擊傷害：<b>${preview.damage}</b>（${triText}${coverText}）｜撞擊傷害：<b>${targetColDmg}</b><br/>
           ${pushText}${newRedText}
         </div>
         <div class="action-row">
@@ -173,7 +209,7 @@ export function renderHud(container, state, handlers) {
   const inspectedUnit =
     state.heroes.find((h) => h.id === handlers.inspectedUnitId && h.alive) ??
     state.enemies.find((e) => e.id === handlers.inspectedUnitId && e.alive) ??
-    selectedHero;
+    null;
 
   const inspectorHtml = renderInspectorContent(state, inspectedUnit);
   const terrainHtml = renderTerrainInfo(state, handlers.inspectedTilePos);
@@ -299,7 +335,7 @@ function renderTerrainInfo(state, pos) {
       } else if (info.flammable) {
         extras.push(`可燃(${info.burnTicks}回合)`);
       }
-      activeLine = `<b>(${pos.x},${pos.y}) ${info.label}</b>：${extras.join('｜')}`;
+      activeLine = `<b>${info.label}</b>：${extras.join('｜')}`;
     }
   }
 

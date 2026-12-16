@@ -29,7 +29,7 @@ import {
   renderHelpModal,
   renderHud,
   renderPhaseBanner,
-  renderRosterBar,
+  renderPreBattleModal,
   renderTopBar
 } from './ui/hud.js';
 
@@ -42,6 +42,7 @@ app.innerHTML = `
   </div>
   <div class="combat-cutin-overlay" id="combat-cutin"></div>
   <div class="phase-banner-overlay" id="phase-banner"></div>
+  <div class="prebattle-overlay" id="prebattle-overlay"></div>
   <div class="help-overlay" id="help-overlay"></div>
   <div class="app-shell">
     <div class="top-bar" id="top-bar"></div>
@@ -50,7 +51,6 @@ app.innerHTML = `
         <div class="board-wrap" id="board-wrap"></div>
       </div>
       <div class="side-column">
-        <div class="roster-bar" id="roster-bar"></div>
         <div class="hud-panel" id="hud-panel"></div>
       </div>
     </div>
@@ -58,11 +58,11 @@ app.innerHTML = `
 `;
 
 const topBarEl = document.getElementById('top-bar');
-const rosterBarEl = document.getElementById('roster-bar');
 const boardWrapEl = document.getElementById('board-wrap');
 const hudPanelEl = document.getElementById('hud-panel');
 const cutinEl = document.getElementById('combat-cutin');
 const bannerEl = document.getElementById('phase-banner');
+const prebattleEl = document.getElementById('prebattle-overlay');
 const helpEl = document.getElementById('help-overlay');
 
 let rosterSelection = [...DEFAULT_HERO_IDS];
@@ -75,11 +75,12 @@ let inspectedTilePos = null;
 let isAnimating = false;
 let cutinEnabled = true;
 let helpOpen = false;
+let prebattleOpen = true;
 const unitActions = {};
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function showPhaseBanner(banner, autoMs = 1100) {
+function showPhaseBanner(banner, autoMs = 0) {
   return new Promise((resolve) => {
     let settled = false;
     const close = () => {
@@ -92,7 +93,8 @@ function showPhaseBanner(banner, autoMs = 1100) {
     const timer = autoMs > 0 ? setTimeout(close, autoMs) : null;
     renderPhaseBanner(bannerEl, banner, close, () => {
       close();
-      restartBattle();
+      prebattleOpen = true;
+      renderAll();
     });
   });
 }
@@ -118,13 +120,16 @@ async function playTurn1Opening() {
     tone: 'player',
     title: `⚔ 戰鬥開始！${state.stage.name}`,
     subtitle: '第 1 回合 — 我方先攻，請指揮英雄移動或攻擊'
-  }, 1100);
+  }, 0);
 }
 
-function restartBattle() {
+function startNewBattle() {
   if (isAnimating) return;
   state = createBattleState({ stage: STAGE_1, heroIds: rosterSelection, seed: nextRandomSeed() });
   turnStartSnapshot = structuredClone(state);
+  inspectedUnitId = null;
+  inspectedTilePos = null;
+  prebattleOpen = false;
   renderAll();
   playTurn1Opening();
 }
@@ -150,17 +155,22 @@ function renderAll() {
         helpOpen = false;
         renderHelpModal(helpEl, helpOpen, null);
       });
+    },
+    onOpenRoster: () => {
+      if (isAnimating) return;
+      prebattleOpen = true;
+      renderAll();
     }
   });
   renderHelpModal(helpEl, helpOpen, () => {
     helpOpen = false;
     renderHelpModal(helpEl, helpOpen, null);
   });
-  renderRosterBar(
-    rosterBarEl,
+  renderPreBattleModal(
+    prebattleEl,
+    prebattleOpen,
     rosterSelection,
     (heroId) => {
-      if (isAnimating) return;
       if (rosterSelection.includes(heroId)) {
         rosterSelection = rosterSelection.filter((id) => id !== heroId);
       } else if (rosterSelection.length < 3) {
@@ -169,8 +179,8 @@ function renderAll() {
       renderAll();
     },
     () => {
-      if (isAnimating || rosterSelection.length !== 3) return;
-      restartBattle();
+      if (rosterSelection.length !== 3) return;
+      startNewBattle();
     }
   );
   renderBoard(boardWrapEl, state, handleTileClick, {
@@ -200,13 +210,19 @@ function renderAll() {
     onResetTurn: () => {
       if (isAnimating || state.phase !== 'PLAYER_TURN' || state.result) return;
       state = structuredClone(turnStartSnapshot);
+      inspectedUnitId = null;
+      inspectedTilePos = null;
       renderAll();
     },
     onEndTurn: () => {
       if (isAnimating) return;
       runAnimatedEnemyTurn();
     },
-    onRestart: restartBattle,
+    onRestart: () => {
+      if (isAnimating) return;
+      prebattleOpen = true;
+      renderAll();
+    },
     onConfirmAttack: async () => {
       if (isAnimating || !state.pendingPreview) return;
       const preview = state.pendingPreview;
@@ -214,7 +230,6 @@ function renderAll() {
       const defender = state.enemies.find((e) => e.id === preview.targetId);
 
       isAnimating = true;
-      // 1. 先播放角色攻擊／受擊動作與面對面戰鬥動畫
       unitActions[attacker.id] = 'attack';
       unitActions[defender.id] = 'hurt';
       renderAll();
@@ -232,7 +247,6 @@ function renderAll() {
         isSweep: false
       });
 
-      // 2. 動畫結束後再正式結算傷害與推擠，並逐步播放推擠位移與扣血飄字
       const events = executeAttack(state, preview.attackerId, preview.targetPos);
       delete unitActions[attacker.id];
 
@@ -302,7 +316,6 @@ async function runAnimatedHeroMove(hero, targetPos) {
 
 async function animateEnemyMoves(moveRecords) {
   if (!moveRecords || moveRecords.length === 0) return;
-  // 先還原到移動前座標，再逐隻依序移動過去（先移動、再鎖定紅格）
   const savedLocked = new Map();
   for (const rec of moveRecords) {
     const enemy = state.enemies.find((e) => e.id === rec.enemyId);
@@ -371,7 +384,6 @@ async function runAnimatedEnemyTurn() {
       renderAll();
       await sleep(240);
 
-      // 先預判本次攻擊是否命中單位，先播放攻擊動畫再結算傷害
       const locked = enemy ? getEnemyLockedAttackTiles(enemy, state.map.width, state.map.height) : [];
       let previewVictim = null;
       let previewDmg = 0;
@@ -431,7 +443,7 @@ async function runAnimatedEnemyTurn() {
         tone: 'enemy',
         title: '⚠ 敵軍增援登場！',
         subtitle: `第 ${state.turn} 回合：${desc}`
-      }, 1300);
+      }, 0);
     }
 
     await animateEnemyMoves(moveRecords);
@@ -441,7 +453,7 @@ async function runAnimatedEnemyTurn() {
       tone: 'player',
       title: `第 ${state.turn} 回合 — 玩家階段`,
       subtitle: '敵人已鎖定新意圖紅格，請指揮英雄行動'
-    }, 950);
+    }, 0);
   } finally {
     activeEnemyId = null;
     isAnimating = false;
@@ -449,13 +461,13 @@ async function runAnimatedEnemyTurn() {
 }
 
 function handleTileClick(x, y) {
-  if (isAnimating || state.phase !== 'PLAYER_TURN' || state.result) return;
+  if (isAnimating || prebattleOpen || state.phase !== 'PLAYER_TURN' || state.result) return;
 
   inspectedTilePos = { x, y };
   const clickedUnit = getUnitAt(state, x, y);
   const selectedHero = state.heroes.find((h) => h.id === state.selectedHeroId && h.alive);
 
-  // 若點擊「我方英雄」：切換選取並更新右側介紹欄
+  // 若點擊「我方英雄」：切換選取並置換介紹欄
   if (clickedUnit && clickedUnit.faction === 'hero') {
     inspectedUnitId = clickedUnit.id;
     selectHero(state, clickedUnit.id);
@@ -463,7 +475,7 @@ function handleTileClick(x, y) {
     return;
   }
 
-  // 若點擊射程內的敵人：更新右側介紹欄並開啟攻擊預覽
+  // 若點擊射程內的敵人：置換介紹欄並開啟攻擊預覽
   if (selectedHero && !selectedHero.hasActed) {
     const attackTargets = getAttackableTargets(state, selectedHero);
     if (attackTargets.some((t) => t.x === x && t.y === y)) {
@@ -474,29 +486,24 @@ function handleTileClick(x, y) {
     }
   }
 
-  // 若點擊射程外的敵人：於右側介紹欄顯示敵人資料並記錄鎖定意圖，不切換英雄選取
+  // 若點擊射程外的敵人：置換介紹欄顯示該敵人資料（不保留舊說明）
   if (clickedUnit && clickedUnit.faction === 'enemy') {
     inspectedUnitId = clickedUnit.id;
-    const locked = getEnemyLockedAttackTiles(clickedUnit, state.map.width, state.map.height);
-    if (locked.length > 0) {
-      state.logs.push(`#${clickedUnit.intentOrder} ${clickedUnit.name} 鎖定攻擊 (${locked[0].x},${locked[0].y})（${clickedUnit.targetName ?? '目標'}）`);
-    } else {
-      state.logs.push(`#${clickedUnit.intentOrder} ${clickedUnit.name} 本回合僅移動，無鎖定攻擊`);
-    }
     renderAll();
     return;
   }
 
-  if (!selectedHero || selectedHero.hasMoved) return;
-
   // 若尚未移動且點擊藍色可達格（即使已攻擊過亦可移動）：逐格播放移動動畫
-  const reachable = getReachableTiles(state, selectedHero);
-  if (reachable.some((p) => p.x === x && p.y === y)) {
-    runAnimatedHeroMove(selectedHero, { x, y });
-    return;
+  if (selectedHero && !selectedHero.hasMoved) {
+    const reachable = getReachableTiles(state, selectedHero);
+    if (reachable.some((p) => p.x === x && p.y === y)) {
+      runAnimatedHeroMove(selectedHero, { x, y });
+      return;
+    }
   }
 
-  // 點擊空地時更新地形資訊面板
+  // 點擊空地／地形時，清除角色介紹欄並更新地形資訊
+  inspectedUnitId = null;
   renderAll();
 }
 
@@ -504,4 +511,3 @@ renderAll();
 preloadAllAssets().then(() => {
   renderAll();
 });
-playTurn1Opening();
