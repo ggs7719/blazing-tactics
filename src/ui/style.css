@@ -737,16 +737,16 @@ body {
   position: absolute;
   top: 2px;
   right: 2px;
-  max-width: calc(100% - 19px);
+  max-width: calc(100% - 20px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  background: rgba(185, 28, 28, 0.92);
+  background: rgba(185, 28, 28, 0.94);
   color: #fff;
-  font-size: 0.56rem;
-  font-weight: 700;
-  padding: 1px 3px;
-  border-radius: 3px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
   z-index: 3;
   pointer-events: none;
 }
@@ -776,21 +776,22 @@ body {
   position: absolute;
   top: 2px;
   left: 2px;
-  background: rgba(15, 23, 42, 0.92);
+  background: rgba(15, 23, 42, 0.94);
   color: #fde047;
-  font-size: 0.62rem;
-  font-weight: 800;
-  padding: 1px 4px;
-  border-radius: 3px;
-  border: 1px solid #f59e0b;
+  font-size: 0.74rem;
+  font-weight: 900;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1.5px solid #f59e0b;
   z-index: 6;
   pointer-events: none;
 }
 
 .preview-dmg-tag.is-lethal {
-  background: rgba(153, 27, 27, 0.95);
+  background: rgba(153, 27, 27, 0.96);
   color: #fef08a;
-  border-color: #ef4444;
+  border-color: #fde047;
+  animation: lethalBadgePulse 0.7s ease-in-out infinite;
 }
 
 @keyframes lethalPulse {
@@ -952,14 +953,14 @@ body {
 
 .preview-tag {
   position: absolute;
-  bottom: 1px;
-  left: 1px;
-  background: rgba(15, 23, 42, 0.9);
+  bottom: 2px;
+  left: 2px;
+  background: rgba(15, 23, 42, 0.92);
   color: #fef08a;
-  font-size: 0.56rem;
-  font-weight: 700;
-  padding: 1px 3px;
-  border-radius: 3px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 4px;
+  border-radius: 4px;
   z-index: 4;
   pointer-events: none;
 }
@@ -1035,10 +1036,10 @@ body {
   top: 2px;
   left: 2px;
   z-index: 4;
-  font-size: 0.54rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  padding: 1px 3px;
-  border-radius: 3px;
+  padding: 2px 4px;
+  border-radius: 4px;
   pointer-events: none;
 }
 
@@ -1454,16 +1455,16 @@ body {
 
 .fx-dmg-pop {
   position: absolute;
-  top: 25%;
+  top: 20%;
   left: 50%;
   transform: translate(-50%, 0);
   z-index: 10;
   pointer-events: none;
   font-weight: 900;
-  font-size: 0.95rem;
+  font-size: 1.28rem;
   color: #fef08a;
-  text-shadow: 0 1px 3px #000, 0 0 6px #dc2626;
-  animation: dmgPop 0.78s ease-out forwards;
+  text-shadow: 0 2px 4px #000, 0 0 8px #dc2626;
+  animation: dmgPop 0.85s ease-out forwards;
   white-space: nowrap;
 }
 

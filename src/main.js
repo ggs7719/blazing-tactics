@@ -134,6 +134,80 @@ function startNewBattle() {
   playTurn1Opening();
 }
 
+async function confirmPendingAttack() {
+  if (isAnimating || !state.pendingPreview) return;
+  const preview = state.pendingPreview;
+  const attacker = state.heroes.find((h) => h.id === preview.attackerId);
+  const defender = state.enemies.find((e) => e.id === preview.targetId);
+
+  isAnimating = true;
+  unitActions[attacker.id] = 'attack';
+  unitActions[defender.id] = 'hurt';
+  renderAll();
+
+  const note =
+    preview.pushDistance > 0
+      ? `推擠 ${preview.pushDir.label} ${preview.pushDistance} 格${preview.pushSim?.collision ? '（撞擊 +1）' : ''}`
+      : '';
+  await showCutin({
+    attacker,
+    defender,
+    skillName: attacker.attack.name,
+    damage: preview.totalTargetDamage,
+    note,
+    isSweep: false
+  });
+
+  const preHp = defender.hp;
+  const events = executeAttack(state, preview.attackerId, preview.targetPos);
+  delete unitActions[attacker.id];
+
+  // 若有推擠位移，先以受擊前血量播放逐格位移，到位後再於新位置顯示傷害
+  if (preview.pushSim?.moved) {
+    const finalHp = defender.hp;
+    const finalAlive = defender.alive;
+    const sim = preview.pushSim;
+    defender.alive = true;
+    defender.hp = preHp;
+    defender.x = sim.from.x;
+    defender.y = sim.from.y;
+    renderAll();
+    await sleep(100);
+    for (const step of sim.steps) {
+      defender.x = step.x;
+      defender.y = step.y;
+      renderAll();
+      await sleep(160);
+    }
+    defender.x = sim.to.x;
+    defender.y = sim.to.y;
+    defender.hp = finalHp;
+    defender.alive = finalAlive;
+    if (events) {
+      for (const ev of events) {
+        if (ev.type === 'damage' && ev.unitId === defender.id) {
+          ev.x = sim.to.x;
+          ev.y = sim.to.y;
+        }
+      }
+    }
+  }
+
+  delete unitActions[defender.id];
+  isAnimating = false;
+  renderAll();
+  if (events) playBoardEffects(boardWrapEl, events);
+
+  if (state.result) {
+    await showPhaseBanner({
+      tone: state.result.status,
+      title: state.result.status === 'victory' ? '🏆 戰鬥勝利！' : '💀 戰鬥失敗',
+      subtitle: state.result.reason,
+      showRestart: true
+    }, 0);
+  }
+}
+
 function renderAll() {
   const activeEnemy = activeEnemyId
     ? state.enemies.find((e) => e.id === activeEnemyId)
@@ -223,71 +297,7 @@ function renderAll() {
       prebattleOpen = true;
       renderAll();
     },
-    onConfirmAttack: async () => {
-      if (isAnimating || !state.pendingPreview) return;
-      const preview = state.pendingPreview;
-      const attacker = state.heroes.find((h) => h.id === preview.attackerId);
-      const defender = state.enemies.find((e) => e.id === preview.targetId);
-
-      isAnimating = true;
-      unitActions[attacker.id] = 'attack';
-      unitActions[defender.id] = 'hurt';
-      renderAll();
-
-      const note =
-        preview.pushDistance > 0
-          ? `推擠 ${preview.pushDir.label} ${preview.pushDistance} 格${preview.pushSim?.collision ? '（撞擊 +1）' : ''}`
-          : '';
-      await showCutin({
-        attacker,
-        defender,
-        skillName: attacker.attack.name,
-        damage: preview.totalTargetDamage,
-        note,
-        isSweep: false
-      });
-
-      const preHp = defender.hp;
-      const events = executeAttack(state, preview.attackerId, preview.targetPos);
-      delete unitActions[attacker.id];
-
-      // 若有推擠位移，先以受擊前血量播放逐格位移，到位後再顯示傷害與倒下
-      if (preview.pushSim?.moved) {
-        const finalHp = defender.hp;
-        const finalAlive = defender.alive;
-        const sim = preview.pushSim;
-        defender.alive = true;
-        defender.hp = preHp;
-        defender.x = sim.from.x;
-        defender.y = sim.from.y;
-        renderAll();
-        await sleep(100);
-        for (const step of sim.steps) {
-          defender.x = step.x;
-          defender.y = step.y;
-          renderAll();
-          await sleep(160);
-        }
-        defender.x = sim.to.x;
-        defender.y = sim.to.y;
-        defender.hp = finalHp;
-        defender.alive = finalAlive;
-      }
-
-      delete unitActions[defender.id];
-      isAnimating = false;
-      renderAll();
-      if (events) playBoardEffects(boardWrapEl, events);
-
-      if (state.result) {
-        await showPhaseBanner({
-          tone: state.result.status,
-          title: state.result.status === 'victory' ? '🏆 戰鬥勝利！' : '💀 戰鬥失敗',
-          subtitle: state.result.reason,
-          showRestart: true
-        }, 0);
-      }
-    },
+    onConfirmAttack: confirmPendingAttack,
     onCancelPreview: () => {
       if (isAnimating) return;
       state.pendingPreview = null;
@@ -483,10 +493,19 @@ function handleTileClick(x, y) {
     return;
   }
 
-  // 若點擊射程內的敵人：置換介紹欄並開啟攻擊預覽
+  // 若點擊射程內的敵人：若已開啟同一目標預覽則直接確認執行攻擊，否則開啟預覽
   if (selectedHero && !selectedHero.hasActed) {
     const attackTargets = getAttackableTargets(state, selectedHero);
     if (attackTargets.some((t) => t.x === x && t.y === y)) {
+      if (
+        state.pendingPreview &&
+        state.pendingPreview.attackerId === selectedHero.id &&
+        state.pendingPreview.targetPos.x === x &&
+        state.pendingPreview.targetPos.y === y
+      ) {
+        confirmPendingAttack();
+        return;
+      }
       inspectedUnitId = clickedUnit?.id ?? null;
       previewAttack(state, selectedHero.id, { x, y });
       renderAll();
