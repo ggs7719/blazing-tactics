@@ -77,7 +77,7 @@ body {
 .app-shell {
   width: 100%;
   height: 100dvh;
-  max-width: 1280px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: 8px 12px;
   display: flex;
@@ -197,7 +197,7 @@ body {
 .board-wrap {
   height: 100%;
   max-height: 100%;
-  max-width: 48vw;
+  max-width: 54vw;
   aspect-ratio: 1 / 1;
 }
 
@@ -205,13 +205,14 @@ body {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
-  gap: 2px;
+  gap: 0;
   width: 100%;
   height: 100%;
-  background: #020617;
+  background: #0f172a;
   border: 2px solid #475569;
   border-radius: 8px;
-  padding: 2px;
+  overflow: hidden;
+  padding: 0;
 }
 
 .side-column {
@@ -436,28 +437,32 @@ body {
 
 .log-box {
   flex: 1 1 auto;
-  min-height: 0;
+  min-height: 54px;
   overflow-y: auto;
-  font-size: 0.72rem;
-  color: var(--muted);
-  border-top: 1px solid var(--panel-border);
-  padding-top: 5px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+  background: #0f172a;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 7px 9px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
-/* 棋盤格底圖與疊層 */
+/* 棋盤格底圖與疊層（無縫連接） */
 .tile {
   position: relative;
-  border-radius: 4px;
+  border-radius: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   user-select: none;
   cursor: pointer;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: none;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
 }
 
 .tile-bg {
@@ -627,12 +632,11 @@ body {
 }
 
 .unit-sprite {
-  width: 100%;
-  height: 96%;
+  width: 88%;
+  height: 82%;
+  margin-bottom: 4px;
   object-fit: contain;
   object-position: bottom center;
-  transform: scale(1.14);
-  transform-origin: bottom center;
   position: relative;
   z-index: 1;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.75));
@@ -640,40 +644,44 @@ body {
 
 .unit-hp-pill {
   position: absolute;
-  bottom: 1px;
+  bottom: 2px;
   left: 50%;
   transform: translateX(-50%);
-  width: 76%;
-  height: 7px;
-  background: rgba(2, 6, 23, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  width: 82%;
+  height: 14px;
+  background: rgba(2, 6, 23, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 999px;
   overflow: hidden;
   z-index: 3;
   display: flex;
   align-items: center;
+  justify-content: center;
 }
 
 .unit-hp-pill .hp-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
   height: 100%;
   display: block;
 }
 
 .unit-hp-pill.hp-hero .hp-fill {
-  background: #3b82f6;
+  background: #2563eb;
 }
 
 .unit-hp-pill.hp-enemy .hp-fill {
-  background: #ef4444;
+  background: #dc2626;
 }
 
 .unit-hp-pill .hp-num {
-  position: absolute;
-  right: 2px;
-  font-size: 0.52rem;
+  position: relative;
+  z-index: 2;
+  font-size: 0.72rem;
   font-weight: 800;
-  color: #fff;
-  text-shadow: 0 1px 2px #000;
+  color: #ffffff;
+  text-shadow: 0 1px 2px #000, 0 0 3px #000;
   line-height: 1;
 }
 
@@ -926,6 +934,65 @@ body {
   padding: 1px 5px;
   border-radius: 4px;
   color: #fca5a5;
+}
+
+/* 攻守交替／戰鬥開始／勝負彈窗 */
+.phase-banner-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 550;
+  background: rgba(2, 6, 23, 0.58);
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  cursor: pointer;
+}
+
+.phase-banner-overlay.is-open {
+  display: flex;
+}
+
+@keyframes bannerPop {
+  0% { opacity: 0; transform: scale(0.88); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.phase-banner-card {
+  min-width: 280px;
+  max-width: 460px;
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  border: 2px solid #f59e0b;
+  border-radius: 12px;
+  padding: 16px 24px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+  animation: bannerPop 0.22s ease-out forwards;
+}
+
+.phase-banner-card.tone-player { border-color: #3b82f6; }
+.phase-banner-card.tone-enemy { border-color: #ef4444; }
+.phase-banner-card.tone-victory { border-color: #22c55e; }
+.phase-banner-card.tone-defeat { border-color: #ef4444; }
+
+.phase-banner-title {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #fef08a;
+  margin-bottom: 4px;
+}
+
+.phase-banner-sub {
+  font-size: 0.86rem;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.phase-banner-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
 }
 
 .cutin-note {

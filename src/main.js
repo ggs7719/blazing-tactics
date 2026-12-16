@@ -26,6 +26,7 @@ import {
   renderCombatCutin,
   renderHelpModal,
   renderHud,
+  renderPhaseBanner,
   renderRosterBar,
   renderTopBar
 } from './ui/hud.js';
@@ -38,6 +39,7 @@ app.innerHTML = `
     <div class="rotate-desc">《烈焰戰棋》限制為橫向畫面遊玩，旋轉裝置後即可開始。</div>
   </div>
   <div class="combat-cutin-overlay" id="combat-cutin"></div>
+  <div class="phase-banner-overlay" id="phase-banner"></div>
   <div class="help-overlay" id="help-overlay"></div>
   <div class="app-shell">
     <div class="top-bar" id="top-bar"></div>
@@ -58,6 +60,7 @@ const rosterBarEl = document.getElementById('roster-bar');
 const boardWrapEl = document.getElementById('board-wrap');
 const hudPanelEl = document.getElementById('hud-panel');
 const cutinEl = document.getElementById('combat-cutin');
+const bannerEl = document.getElementById('phase-banner');
 const helpEl = document.getElementById('help-overlay');
 
 let rosterSelection = [...DEFAULT_HERO_IDS];
@@ -69,6 +72,24 @@ let helpOpen = false;
 const unitActions = {};
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function showPhaseBanner(banner, autoMs = 1100) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const close = () => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      renderPhaseBanner(bannerEl, null);
+      resolve();
+    };
+    const timer = autoMs > 0 ? setTimeout(close, autoMs) : null;
+    renderPhaseBanner(bannerEl, banner, close, () => {
+      close();
+      restartBattle();
+    });
+  });
+}
 
 function showCutin(cutinData, maxMs = 1150) {
   if (!cutinEnabled) return Promise.resolve();
@@ -83,6 +104,17 @@ function showCutin(cutinData, maxMs = 1150) {
     };
     const timer = setTimeout(done, maxMs);
     renderCombatCutin(cutinEl, cutinData, done);
+  });
+}
+
+function restartBattle() {
+  if (isAnimating) return;
+  state = createBattleState({ stage: STAGE_1, heroIds: rosterSelection, seed: 20261216 });
+  renderAll();
+  showPhaseBanner({
+    tone: 'player',
+    title: `⚔ 戰鬥開始！${state.stage.name}`,
+    subtitle: '第 1 回合 — 玩家階段（紅格為敵人鎖定攻擊）'
   });
 }
 
@@ -127,8 +159,7 @@ function renderAll() {
     },
     () => {
       if (isAnimating || rosterSelection.length !== 3) return;
-      state = createBattleState({ stage: STAGE_1, heroIds: rosterSelection, seed: 20261216 });
-      renderAll();
+      restartBattle();
     }
   );
   renderBoard(boardWrapEl, state, handleTileClick, { activeEnemyId, unitActions });
@@ -152,11 +183,7 @@ function renderAll() {
       if (isAnimating) return;
       runAnimatedEnemyTurn();
     },
-    onRestart: () => {
-      if (isAnimating) return;
-      state = createBattleState({ stage: STAGE_1, heroIds: rosterSelection, seed: 20261216 });
-      renderAll();
-    },
+    onRestart: restartBattle,
     onConfirmAttack: async () => {
       if (isAnimating || !state.pendingPreview) return;
       const preview = state.pendingPreview;
@@ -188,6 +215,15 @@ function renderAll() {
       delete unitActions[defender.id];
       isAnimating = false;
       renderAll();
+
+      if (state.result) {
+        await showPhaseBanner({
+          tone: state.result.status,
+          title: state.result.status === 'victory' ? '🏆 戰鬥勝利！' : '💀 戰鬥失敗',
+          subtitle: state.result.reason,
+          showRestart: true
+        }, 0);
+      }
     },
     onCancelPreview: () => {
       if (isAnimating) return;
@@ -207,13 +243,11 @@ async function runAnimatedHeroMove(hero, targetPos) {
     for (let i = 0; i < path.length; i++) {
       hero.x = path[i].x;
       hero.y = path[i].y;
-      // 移動與待機圖像輪流播放，讓移動過程更生動
       unitActions[hero.id] = i % 2 === 0 ? 'walk' : 'idle';
       renderAll();
-      await sleep(240);
+      await sleep(130);
     }
     delete unitActions[hero.id];
-    // 回復為起始格再由引擎正式套用狀態，確保 movedFrom 正確
     hero.x = originalPos.x;
     hero.y = originalPos.y;
     moveHero(state, hero.id, targetPos);
@@ -224,17 +258,70 @@ async function runAnimatedHeroMove(hero, targetPos) {
   }
 }
 
+async function animateEnemyMoves(moveRecords) {
+  if (!moveRecords || moveRecords.length === 0) return;
+  // 先還原到移動前座標，再逐隻依序移動過去（先移動、再鎖定紅格）
+  const savedLocked = new Map();
+  for (const rec of moveRecords) {
+    const enemy = state.enemies.find((e) => e.id === rec.enemyId);
+    if (!enemy) continue;
+    savedLocked.set(enemy.id, {
+      lockedOffset: enemy.lockedOffset,
+      lockedDir: enemy.lockedDir
+    });
+    enemy.lockedOffset = null;
+    enemy.x = rec.from.x;
+    enemy.y = rec.from.y;
+  }
+  renderAll();
+
+  for (const rec of moveRecords) {
+    const enemy = state.enemies.find((e) => e.id === rec.enemyId);
+    if (!enemy) continue;
+    const dx = rec.to.x - rec.from.x;
+    const dy = rec.to.y - rec.from.y;
+    const steps = [];
+    for (let sx = 0; sx < Math.abs(dx); sx++) {
+      steps.push({ x: rec.from.x + Math.sign(dx) * (sx + 1), y: rec.from.y });
+    }
+    for (let sy = 0; sy < Math.abs(dy); sy++) {
+      steps.push({ x: rec.to.x, y: rec.from.y + Math.sign(dy) * (sy + 1) });
+    }
+
+    for (let i = 0; i < steps.length; i++) {
+      enemy.x = steps[i].x;
+      enemy.y = steps[i].y;
+      unitActions[enemy.id] = i % 2 === 0 ? 'walk' : 'idle';
+      renderAll();
+      await sleep(110);
+    }
+    delete unitActions[enemy.id];
+    const saved = savedLocked.get(enemy.id);
+    if (saved) {
+      enemy.lockedOffset = saved.lockedOffset;
+      enemy.lockedDir = saved.lockedDir;
+    }
+    renderAll();
+  }
+}
+
 async function runAnimatedEnemyTurn() {
   const orderIds = beginEnemyExecutePhase(state);
   if (orderIds.length === 0 && state.phase !== 'ENEMY_EXECUTE') return;
 
   isAnimating = true;
   try {
+    await showPhaseBanner({
+      tone: 'enemy',
+      title: '⚔ 敵方行動階段',
+      subtitle: '敵人將依序執行鎖定的紅格攻擊'
+    }, 850);
+
     for (const enemyId of orderIds) {
       const enemy = state.enemies.find((e) => e.id === enemyId);
       activeEnemyId = enemyId;
       renderAll();
-      await sleep(340);
+      await sleep(260);
 
       const events = executeSingleEnemyAction(state, enemyId);
       const dmgEvent = events.find((e) => e.type === 'damage');
@@ -258,7 +345,7 @@ async function runAnimatedEnemyTurn() {
           isSweep: false
         }, 1050);
       } else {
-        await sleep(550);
+        await sleep(480);
       }
 
       if (enemy) delete unitActions[enemy.id];
@@ -267,8 +354,26 @@ async function runAnimatedEnemyTurn() {
     }
 
     activeEnemyId = null;
-    finishEnemyExecutePhase(state);
+    const moveRecords = finishEnemyExecutePhase(state);
+
+    if (state.result) {
+      renderAll();
+      await showPhaseBanner({
+        tone: state.result.status,
+        title: state.result.status === 'victory' ? '🏆 戰鬥勝利！' : '💀 戰鬥失敗',
+        subtitle: state.result.reason,
+        showRestart: true
+      }, 0);
+      return;
+    }
+
+    await animateEnemyMoves(moveRecords);
     renderAll();
+    await showPhaseBanner({
+      tone: 'player',
+      title: `第 ${state.turn} 回合 — 玩家階段`,
+      subtitle: '敵人已鎖定新意圖紅格，請指揮英雄行動'
+    }, 950);
   } finally {
     activeEnemyId = null;
     isAnimating = false;
@@ -325,3 +430,8 @@ renderAll();
 preloadAllAssets().then(() => {
   renderAll();
 });
+showPhaseBanner({
+  tone: 'player',
+  title: `⚔ 戰鬥開始！${state.stage.name}`,
+  subtitle: '第 1 回合 — 玩家階段（紅格為敵人鎖定攻擊）'
+}, 1200);

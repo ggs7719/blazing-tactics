@@ -202,6 +202,7 @@ export function renderCombatCutin(container, cutin, onSkip) {
     return;
   }
 
+  const atkIdle = getUnitSpriteFile(cutin.attacker.defId, 'idle');
   const atkSprite = getUnitSpriteFile(cutin.attacker.defId, cutin.isSweep ? 'sweep' : 'attack');
   const defSprite = getUnitSpriteFile(cutin.defender.defId, 'hurt');
   const atkPortrait = getPortraitFile(cutin.attacker.defId);
@@ -237,7 +238,7 @@ export function renderCombatCutin(container, cutin, onSkip) {
   container.innerHTML = `
     <div class="cutin-card" role="dialog" aria-label="面對面戰鬥畫面">
       <div class="cutin-grid">
-        ${renderFighter(cutin.attacker, atkSprite, atkPortrait, 'side-attacker')}
+        ${renderFighter(cutin.attacker, atkIdle, atkPortrait, 'side-attacker')}
         <div class="cutin-center">
           <div class="cutin-skill">${cutin.skillName}</div>
           <div class="cutin-dmg">-${cutin.damage}</div>
@@ -249,7 +250,59 @@ export function renderCombatCutin(container, cutin, onSkip) {
     </div>
   `;
 
+  // 攻擊者由待機(idle)切換至攻擊(attack)，再回到待機(idle)
+  const atkImg = container.querySelector('.side-attacker .cutin-sprite');
+  if (atkImg && isAssetAvailable(atkSprite) && isAssetAvailable(atkIdle)) {
+    setTimeout(() => {
+      if (container.classList.contains('is-open')) atkImg.src = getAssetUrl(atkSprite);
+    }, 150);
+    setTimeout(() => {
+      if (container.classList.contains('is-open')) atkImg.src = getAssetUrl(atkIdle);
+    }, 780);
+  }
+
   container.onclick = onSkip;
+}
+
+/**
+ * 攻守交替／戰鬥開始／勝負彈窗
+ */
+export function renderPhaseBanner(container, banner, onDismiss, onRestart) {
+  if (!banner) {
+    container.innerHTML = '';
+    container.classList.remove('is-open');
+    return;
+  }
+
+  container.classList.add('is-open');
+  const actionsHtml = banner.showRestart
+    ? `<div class="phase-banner-actions">
+        <button class="btn btn-primary" id="btn-banner-restart">再戰一場</button>
+        <button class="btn" id="btn-banner-close">檢視棋盤</button>
+      </div>`
+    : `<div class="cutin-skip">點擊任意處繼續</div>`;
+
+  container.innerHTML = `
+    <div class="phase-banner-card tone-${banner.tone ?? 'player'}" role="alertdialog">
+      <div class="phase-banner-title">${banner.title}</div>
+      <div class="phase-banner-sub">${banner.subtitle ?? ''}</div>
+      ${actionsHtml}
+    </div>
+  `;
+
+  if (banner.showRestart) {
+    container.querySelector('#btn-banner-restart')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onRestart?.();
+    });
+    container.querySelector('#btn-banner-close')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onDismiss?.();
+    });
+    container.onclick = null;
+  } else {
+    container.onclick = onDismiss;
+  }
 }
 
 /**

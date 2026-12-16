@@ -195,9 +195,11 @@ export function runEnemyIntentPhase(state) {
   }
 
   // 重新編號存活敵人並計算意圖
+  const moveRecords = [];
   const aliveEnemies = state.enemies.filter((e) => e.alive);
   aliveEnemies.forEach((enemy, idx) => {
     enemy.intentOrder = idx + 1;
+    const from = { x: enemy.x, y: enemy.y };
     const intent = computeSingleEnemyIntent(state, enemy);
     if (intent) {
       enemy.x = intent.moveTo.x;
@@ -206,6 +208,9 @@ export function runEnemyIntentPhase(state) {
       enemy.lockedDir = intent.lockedDir;
       enemy.targetKind = intent.targetKind;
       enemy.targetName = intent.targetName;
+      if (from.x !== enemy.x || from.y !== enemy.y) {
+        moveRecords.push({ enemyId: enemy.id, from, to: { x: enemy.x, y: enemy.y } });
+      }
     }
   });
 
@@ -219,6 +224,7 @@ export function runEnemyIntentPhase(state) {
   state.selectedHeroId = null;
   state.actionMode = 'move';
   state.pendingPreview = null;
+  return moveRecords;
 }
 
 function findNearestFreeTile(state, origin) {
@@ -494,18 +500,18 @@ export function executeSingleEnemyAction(state, enemyId) {
  * 結束敵人執行階段：檢查守衛回合數並進入下一回合意圖階段
  */
 export function finishEnemyExecutePhase(state) {
-  if (state.result) return;
+  if (state.result) return [];
   if (state.turn >= state.stage.turnLimit) {
     state.result = {
       status: 'victory',
       reason: `成功守住聖火祭壇 ${state.stage.turnLimit} 回合！`
     };
     state.phase = 'BATTLE_OVER';
-    return;
+    return [];
   }
 
   state.turn += 1;
-  runEnemyIntentPhase(state);
+  return runEnemyIntentPhase(state);
 }
 
 /**
