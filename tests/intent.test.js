@@ -139,4 +139,27 @@ describe('敵人意圖、推擠平移、移動消耗與勝負判定（規格書 
     expect(state2.result?.status).toBe('victory');
     expect(state2.phase).toBe('BATTLE_OVER');
   });
+
+  it('我方英雄攻擊後若尚未移動，本回合仍可移動（先攻後移）', () => {
+    const state = createBattleState({ stage: STAGE_1, seed: 1 });
+    const lord = state.heroes.find((h) => h.defId === 'lord');
+    const swordEnemy = state.enemies.find((e) => e.defId === 'sword');
+
+    lord.x = 4;
+    lord.y = 6;
+    swordEnemy.x = 4;
+    swordEnemy.y = 5;
+    swordEnemy.hp = 4;
+
+    executeAttack(state, lord.id, { x: 4, y: 5 });
+    expect(lord.hasActed).toBe(true);
+    expect(lord.hasMoved).toBe(false);
+    expect(state.selectedHeroId).toBe(lord.id);
+
+    const movedAfterAttack = moveHero(state, lord.id, { x: 5, y: 6 });
+    expect(movedAfterAttack).toBe(true);
+    expect(lord.hasMoved).toBe(true);
+    expect(lord.x).toBe(5);
+    expect(lord.y).toBe(6);
+  });
 });

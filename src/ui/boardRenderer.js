@@ -152,7 +152,7 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         el.appendChild(sp);
       }
 
-      // 4. 單位精靈圖（腳底貼格底、高度 90%、contain、腳底光圈＋血條）
+      // 4. 單位精靈圖（腳底貼格底、高度 82%、contain、腳底光圈＋血條＋行動狀態）
       const unit = getUnitAt(state, x, y);
       if (unit) {
         const action = unitActions[unit.id] ?? 'idle';
@@ -160,12 +160,20 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         const slot = document.createElement('div');
         const isHero = unit.faction === 'hero';
         const actingCls = unit.id === activeEnemyId ? 'is-acting' : '';
-        const actedCls = unit.hasActed ? 'acted' : '';
+        const isDone = isHero && unit.hasMoved && unit.hasActed;
+        const actedCls = isDone ? 'acted' : '';
         slot.className = `unit-slot ${isHero ? 'is-hero' : 'is-enemy'} ${actingCls} ${actedCls}`;
 
-        // 腳底光圈（藍＝我方、紅＝敵方）
+        // 腳底光圈（藍＝未移動、橘＝已移動未攻擊、青＝已攻擊未移動、紅＝敵方）
         const aura = document.createElement('div');
-        aura.className = `unit-aura ${isHero ? 'aura-hero' : 'aura-enemy'}`;
+        let auraCls = 'aura-enemy';
+        if (isHero) {
+          if (isDone) auraCls = 'aura-done';
+          else if (unit.hasMoved && !unit.hasActed) auraCls = 'aura-hero-moved';
+          else if (!unit.hasMoved && unit.hasActed) auraCls = 'aura-hero-attacked';
+          else auraCls = 'aura-hero';
+        }
+        aura.className = `unit-aura ${auraCls}`;
         slot.appendChild(aura);
 
         if (isAssetAvailable(spriteFile)) {
@@ -193,6 +201,20 @@ export function renderBoard(container, state, onTileClick, options = {}) {
           <span class="hp-num">${unit.hp}</span>
         `;
         slot.appendChild(hpPill);
+
+        if (isHero && !isDone) {
+          if (unit.hasMoved && !unit.hasActed) {
+            const st = document.createElement('span');
+            st.className = 'hero-state-tag st-moved';
+            st.textContent = '待攻';
+            slot.appendChild(st);
+          } else if (!unit.hasMoved && unit.hasActed) {
+            const st = document.createElement('span');
+            st.className = 'hero-state-tag st-attacked';
+            st.textContent = '可移';
+            slot.appendChild(st);
+          }
+        }
 
         if (!isHero) {
           const order = document.createElement('span');

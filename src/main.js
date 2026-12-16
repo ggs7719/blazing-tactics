@@ -70,6 +70,7 @@ const nextRandomSeed = () => Math.floor(Math.random() * 0xffffffff);
 let state = createBattleState({ stage: STAGE_1, heroIds: rosterSelection, seed: nextRandomSeed() });
 let turnStartSnapshot = structuredClone(state);
 let activeEnemyId = null;
+let inspectedUnitId = null;
 let isAnimating = false;
 let cutinEnabled = true;
 let helpOpen = false;
@@ -173,8 +174,10 @@ function renderAll() {
     hideMovePreview: isAnimating
   });
   renderHud(hudPanelEl, state, {
+    inspectedUnitId,
     onSelectHero: (heroId) => {
       if (isAnimating) return;
+      inspectedUnitId = heroId;
       selectHero(state, heroId);
       renderAll();
     },
@@ -283,6 +286,7 @@ async function runAnimatedHeroMove(hero, targetPos) {
     hero.x = originalPos.x;
     hero.y = originalPos.y;
     moveHero(state, hero.id, targetPos);
+    isAnimating = false;
     renderAll();
   } finally {
     delete unitActions[hero.id];
@@ -444,25 +448,28 @@ function handleTileClick(x, y) {
   const clickedUnit = getUnitAt(state, x, y);
   const selectedHero = state.heroes.find((h) => h.id === state.selectedHeroId && h.alive);
 
-  // 僅點擊「我方英雄」才切換選取，避免誤觸敵方
+  // 若點擊「我方英雄」：切換選取並更新右側介紹欄
   if (clickedUnit && clickedUnit.faction === 'hero') {
+    inspectedUnitId = clickedUnit.id;
     selectHero(state, clickedUnit.id);
     renderAll();
     return;
   }
 
-  // 若點擊射程內的敵人：開啟攻擊預覽
+  // 若點擊射程內的敵人：更新右側介紹欄並開啟攻擊預覽
   if (selectedHero && !selectedHero.hasActed) {
     const attackTargets = getAttackableTargets(state, selectedHero);
     if (attackTargets.some((t) => t.x === x && t.y === y)) {
+      inspectedUnitId = clickedUnit?.id ?? null;
       previewAttack(state, selectedHero.id, { x, y });
       renderAll();
       return;
     }
   }
 
-  // 若點擊射程外的敵人：於戰報列提示其鎖定意圖，不切換選取
+  // 若點擊射程外的敵人：於右側介紹欄顯示敵人資料並記錄鎖定意圖，不切換英雄選取
   if (clickedUnit && clickedUnit.faction === 'enemy') {
+    inspectedUnitId = clickedUnit.id;
     const locked = getEnemyLockedAttackTiles(clickedUnit, state.map.width, state.map.height);
     if (locked.length > 0) {
       state.logs.push(`#${clickedUnit.intentOrder} ${clickedUnit.name} 鎖定攻擊 (${locked[0].x},${locked[0].y})（${clickedUnit.targetName ?? '目標'}）`);
@@ -473,14 +480,12 @@ function handleTileClick(x, y) {
     return;
   }
 
-  if (!selectedHero || selectedHero.hasActed) return;
+  if (!selectedHero || selectedHero.hasMoved) return;
 
-  // 若尚未移動且點擊藍色可達格：逐格播放移動動畫
-  if (!selectedHero.hasMoved) {
-    const reachable = getReachableTiles(state, selectedHero);
-    if (reachable.some((p) => p.x === x && p.y === y)) {
-      runAnimatedHeroMove(selectedHero, { x, y });
-    }
+  // 若尚未移動且點擊藍色可達格（即使已攻擊過亦可移動）：逐格播放移動動畫
+  const reachable = getReachableTiles(state, selectedHero);
+  if (reachable.some((p) => p.x === x && p.y === y)) {
+    runAnimatedHeroMove(selectedHero, { x, y });
   }
 }
 

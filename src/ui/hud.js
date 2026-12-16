@@ -1,4 +1,5 @@
 import { ALL_HERO_IDS, HERO_DEFS } from '../data/heroes.js';
+import { getEnemyLockedAttackTiles } from '../engine/enemyAi.js';
 import {
   getAssetUrl,
   getPortraitFile,
@@ -128,14 +129,29 @@ export function renderHud(container, state, handlers) {
     .map((h) => {
       const sel = h.id === state.selectedHeroId ? 'selected' : '';
       const dead = !h.alive ? 'dead' : '';
-      const statusText = !h.alive ? '已倒下' : h.hasActed ? '已結束' : h.hasMoved ? '已移動（可取消）' : '可行動';
+      let stateCls = 'st-ready';
+      let statusText = '未移動';
+      if (!h.alive) {
+        stateCls = 'st-done';
+        statusText = '已倒下';
+      } else if (h.hasMoved && h.hasActed) {
+        stateCls = 'st-done';
+        statusText = '已移動已攻擊';
+      } else if (h.hasMoved && !h.hasActed) {
+        stateCls = 'st-moved';
+        statusText = '已移動未攻擊';
+      } else if (!h.hasMoved && h.hasActed) {
+        stateCls = 'st-attacked';
+        statusText = '已攻擊未移動';
+      }
+
       const pFile = getPortraitFile(h.defId);
       const portraitHtml = isAssetAvailable(pFile)
         ? `<img class="hero-card-portrait" src="${getAssetUrl(pFile)}" alt="${h.name}" />`
         : `<div class="hero-card-portrait-fallback" style="background:${h.color}">${h.shortLabel}</div>`;
 
       return `
-        <button class="hero-card ${sel} ${dead}" data-select-hero="${h.id}" ${!h.alive ? 'disabled' : ''}>
+        <button class="hero-card ${sel} ${dead} ${stateCls}" data-select-hero="${h.id}" ${!h.alive ? 'disabled' : ''}>
           <div class="hero-card-top">
             ${portraitHtml}
             <div class="hero-card-info">
@@ -144,17 +160,26 @@ export function renderHud(container, state, handlers) {
             </div>
           </div>
           <div class="hero-card-meta">${h.attack.name}（射程 ${h.attack.minRange}-${h.attack.maxRange}）</div>
-          <div class="hero-card-meta">${statusText}</div>
+          <div class="status-pill ${stateCls}">${statusText}</div>
         </button>
       `;
     })
     .join('');
 
+  const inspectedUnit =
+    state.heroes.find((h) => h.id === handlers.inspectedUnitId && h.alive) ??
+    state.enemies.find((e) => e.id === handlers.inspectedUnitId && e.alive) ??
+    selectedHero;
+
+  const inspectorHtml = renderInspectorContent(state, inspectedUnit);
+
   const logsHtml = state.logs
-    .slice(-4)
+    .slice(-5)
     .reverse()
     .map((line) => `<div>• ${line}</div>`)
     .join('');
+
+  const heroAllDone = !selectedHero || (selectedHero.hasMoved && selectedHero.hasActed);
 
   container.innerHTML = `
     ${bannerHtml}
@@ -166,7 +191,7 @@ export function renderHud(container, state, handlers) {
           !selectedHero || !selectedHero.hasMoved || selectedHero.hasActed || state.result ? 'disabled' : ''
         }>取消移動</button>
         <button class="btn" id="btn-wait-hero" ${
-          !selectedHero || selectedHero.hasActed || state.result ? 'disabled' : ''
+          heroAllDone || state.result ? 'disabled' : ''
         }>待機</button>
         <button class="btn" id="btn-reset-turn" ${
           state.phase !== 'PLAYER_TURN' || state.result ? 'disabled' : ''
@@ -179,8 +204,11 @@ export function renderHud(container, state, handlers) {
         <button class="btn" id="btn-restart">重新開局</button>
       </div>
     </div>
-    <div class="log-box">
-      ${logsHtml || '<div>點選英雄移動或攻擊（藍圈＝我方、紅圈＝敵方）。</div>'}
+    <div class="hud-bottom-grid">
+      <div class="unit-inspector">${inspectorHtml}</div>
+      <div class="log-box">
+        ${logsHtml || '<div>點選任意角色可檢視介紹；藍圈＝我方、紅圈＝敵方。</div>'}
+      </div>
     </div>
   `;
 
@@ -194,6 +222,55 @@ export function renderHud(container, state, handlers) {
   container.querySelector('#btn-restart')?.addEventListener('click', handlers.onRestart);
   container.querySelector('#btn-confirm-attack')?.addEventListener('click', handlers.onConfirmAttack);
   container.querySelector('#btn-cancel-preview')?.addEventListener('click', handlers.onCancelPreview);
+}
+
+function renderInspectorContent(state, unit) {
+  if (!unit) {
+    return `<div class="inspector-empty">點選棋盤上任一我方或敵方角色，可在此檢視詳細數值、武器克制與攻擊意圖。</div>`;
+  }
+
+  const isHero = unit.faction === 'hero';
+  const pFile = getPortraitFile(unit.defId);
+  const imgHtml = isAssetAvailable(pFile)
+    ? `<img class="inspector-portrait ${isHero ? 'is-hero' : 'is-enemy'}" src="${getAssetUrl(pFile)}" alt="${unit.name}" />`
+    : `<div class="inspector-fallback" style="background:${unit.color}">${unit.shortLabel}</div>`;
+
+  const triHint = {
+    sword: '武器三角：克制「斧」（+1傷/+1推）、被「槍」克制',
+    lance: '武器三角：克制「劍」（+1傷/+1推）、被「斧」克制',
+    axe: '武器三角：克制「槍」（+1傷/+1推）、被「劍」克制',
+    bow: '武器三角：無克制；遠程打森林敵人傷害 -1',
+    magic: '武器三角：無克制；遠程打森林敵人傷害 -1'
+  }[unit.weapon] ?? '';
+
+  let extraLine = triHint;
+  if (!isHero) {
+    const locked = getEnemyLockedAttackTiles(unit, state.map.width, state.map.height);
+    const intentDesc =
+      locked.length > 0
+        ? `鎖定攻擊 (${locked[0].x},${locked[0].y})（${unit.targetName ?? '目標'}）`
+        : '本回合僅移動，無鎖定攻擊';
+    extraLine = `行動順序 #${unit.intentOrder}｜${intentDesc}`;
+  }
+
+  const pushText = unit.attack.push > 0 ? `推擠 ${unit.attack.push} 格` : '無推擠';
+  const factionBadge = isHero
+    ? `<span class="inspector-tag tag-hero">我方</span>`
+    : `<span class="inspector-tag tag-enemy">敵方 #${unit.intentOrder}</span>`;
+
+  return `
+    <div class="inspector-top">
+      ${imgHtml}
+      <div class="inspector-main">
+        <div class="inspector-title">${factionBadge} ${unit.name}（${unit.weaponLabel}）</div>
+        <div class="inspector-stats">HP ${unit.hp}/${unit.maxHp}｜移動 ${unit.move}｜位置 (${unit.x},${unit.y})</div>
+      </div>
+    </div>
+    <div class="inspector-detail">
+      <b>${unit.attack.name}</b>：射程 ${unit.attack.minRange}-${unit.attack.maxRange}${unit.attack.lineOnly ? '（直線）' : ''}、傷害 ${unit.attack.damage}、${pushText}<br/>
+      <span class="inspector-sub">${extraLine}</span>
+    </div>
+  `;
 }
 
 /**

@@ -266,18 +266,23 @@ export function selectHero(state, heroId) {
 export function moveHero(state, heroId, targetPos) {
   if (state.phase !== 'PLAYER_TURN' || state.result) return false;
   const hero = state.heroes.find((h) => h.id === heroId && h.alive);
-  if (!hero || hero.hasMoved || hero.hasActed) return false;
+  if (!hero || hero.hasMoved) return false;
 
   const reachable = getReachableTiles(state, hero);
   const canReach = reachable.some((p) => p.x === targetPos.x && p.y === targetPos.y);
   if (!canReach) return false;
 
-  hero.movedFrom = { x: hero.x, y: hero.y };
+  // 若尚未攻擊，記錄原位以支援「取消移動」；若已攻擊後才移動，則不可取消且結束本回合行動
+  hero.movedFrom = hero.hasActed ? null : { x: hero.x, y: hero.y };
   hero.x = targetPos.x;
   hero.y = targetPos.y;
   hero.hasMoved = true;
-  state.actionMode = 'attack';
   state.pendingPreview = null;
+  if (hero.hasActed) {
+    state.selectedHeroId = null;
+  } else {
+    state.actionMode = 'attack';
+  }
   return true;
 }
 
@@ -301,8 +306,9 @@ export function cancelHeroMove(state, heroId) {
 export function waitHero(state, heroId) {
   if (state.phase !== 'PLAYER_TURN' || state.result) return false;
   const hero = state.heroes.find((h) => h.id === heroId && h.alive);
-  if (!hero || hero.hasActed) return false;
+  if (!hero || (hero.hasMoved && hero.hasActed)) return false;
 
+  hero.hasMoved = true;
   hero.hasActed = true;
   hero.movedFrom = null;
   state.selectedHeroId = null;
@@ -422,7 +428,8 @@ export function executeAttack(state, attackerId, targetPos) {
 
   attacker.hasActed = true;
   attacker.movedFrom = null;
-  state.selectedHeroId = null;
+  // 若攻擊前尚未移動，保留選取讓玩家可接著移動
+  state.selectedHeroId = attacker.hasMoved ? null : attacker.id;
   state.pendingPreview = null;
 
   checkBattleOutcome(state);
