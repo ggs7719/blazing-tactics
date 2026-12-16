@@ -1,8 +1,15 @@
 import { TERRAIN } from '../data/maps.js';
 import { getAllEnemyIntentTiles } from '../engine/battleState.js';
 import { getAttackableTargets, getReachableTiles, getUnitAt } from '../engine/pathfinding.js';
+import {
+  getAssetUrl,
+  getTerrainAssetFile,
+  getUnitSpriteFile,
+  isAssetAvailable,
+  markAssetFailed
+} from './assets.js';
 
-const TERRAIN_ICON = {
+const TERRAIN_FALLBACK_ICON = {
   [TERRAIN.FOREST]: '🌲',
   [TERRAIN.RIVER]: '〰',
   [TERRAIN.MOUNTAIN]: '⛰',
@@ -13,7 +20,7 @@ const TERRAIN_ICON = {
 };
 
 export function renderBoard(container, state, onTileClick, options = {}) {
-  const { activeEnemyId = null } = options;
+  const { activeEnemyId = null, unitActions = {} } = options;
   container.innerHTML = '';
   const grid = document.createElement('div');
   grid.className = 'board-grid';
@@ -74,6 +81,27 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         el.classList.add('is-selected');
       }
 
+      // 1. 地形底圖（滿版鋪，失敗時退回底色＋文字）
+      const terrainFile = getTerrainAssetFile(tile.terrain);
+      if (isAssetAvailable(terrainFile)) {
+        const bgImg = document.createElement('img');
+        bgImg.className = 'tile-bg';
+        bgImg.src = getAssetUrl(terrainFile);
+        bgImg.alt = '';
+        bgImg.draggable = false;
+        bgImg.onerror = () => {
+          markAssetFailed(terrainFile);
+          bgImg.remove();
+        };
+        el.appendChild(bgImg);
+      } else if (TERRAIN_FALLBACK_ICON[tile.terrain]) {
+        const tIcon = document.createElement('span');
+        tIcon.className = 'tile-terrain-tag';
+        tIcon.textContent = TERRAIN_FALLBACK_ICON[tile.terrain];
+        el.appendChild(tIcon);
+      }
+
+      // 2. 敵人意圖紅格＋傷害數字
       const intents = intentMap.get(key);
       if (intents && intents.length > 0) {
         el.classList.add('has-intent');
@@ -85,6 +113,7 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         el.appendChild(badge);
       }
 
+      // 3. 推擠落點與新紅格預覽
       if (pushLandingKey === key) {
         el.classList.add(pushHasCollision ? 'is-push-collision' : 'is-push-landing');
         const tag = document.createElement('span');
@@ -108,36 +137,56 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         el.appendChild(sp);
       }
 
-      const coord = document.createElement('span');
-      coord.className = 'tile-coord';
-      coord.textContent = `${x},${y}`;
-      el.appendChild(coord);
-
-      if (TERRAIN_ICON[tile.terrain]) {
-        const tIcon = document.createElement('span');
-        tIcon.className = 'tile-terrain-tag';
-        tIcon.textContent = TERRAIN_ICON[tile.terrain];
-        el.appendChild(tIcon);
-      }
-
+      // 4. 單位精靈圖（腳底貼格底、高度 90%、contain、腳底光圈＋血條）
       const unit = getUnitAt(state, x, y);
       if (unit) {
-        const token = document.createElement('div');
-        const factionCls = unit.faction === 'hero' ? 'unit-hero' : 'unit-enemy';
+        const action = unitActions[unit.id] ?? 'idle';
+        const spriteFile = getUnitSpriteFile(unit.defId, action);
+        const slot = document.createElement('div');
+        const isHero = unit.faction === 'hero';
         const actingCls = unit.id === activeEnemyId ? 'is-acting' : '';
-        token.className = `unit-token ${factionCls} ${actingCls} ${unit.hasActed ? 'acted' : ''}`;
-        token.style.background = unit.color;
-        token.innerHTML = `
-          <span>${unit.shortLabel}</span>
-          <span class="unit-hp">${unit.hp}/${unit.maxHp}</span>
+        const actedCls = unit.hasActed ? 'acted' : '';
+        slot.className = `unit-slot ${isHero ? 'is-hero' : 'is-enemy'} ${actingCls} ${actedCls}`;
+
+        // 腳底光圈（藍＝我方、紅＝敵方）
+        const aura = document.createElement('div');
+        aura.className = `unit-aura ${isHero ? 'aura-hero' : 'aura-enemy'}`;
+        slot.appendChild(aura);
+
+        if (isAssetAvailable(spriteFile)) {
+          const img = document.createElement('img');
+          img.className = 'unit-sprite';
+          img.src = getAssetUrl(spriteFile);
+          img.alt = unit.name;
+          img.draggable = false;
+          img.onerror = () => {
+            markAssetFailed(spriteFile);
+            img.remove();
+            slot.appendChild(createFallbackToken(unit));
+          };
+          slot.appendChild(img);
+        } else {
+          slot.appendChild(createFallbackToken(unit));
+        }
+
+        // 血量條（藍＝我方、紅＝敵方）
+        const hpPill = document.createElement('div');
+        hpPill.className = `unit-hp-pill ${isHero ? 'hp-hero' : 'hp-enemy'}`;
+        const pct = Math.max(0, Math.round((unit.hp / unit.maxHp) * 100));
+        hpPill.innerHTML = `
+          <span class="hp-fill" style="width:${pct}%"></span>
+          <span class="hp-num">${unit.hp}</span>
         `;
-        if (unit.faction === 'enemy') {
+        slot.appendChild(hpPill);
+
+        if (!isHero) {
           const order = document.createElement('span');
           order.className = 'unit-order';
           order.textContent = String(unit.intentOrder);
-          token.appendChild(order);
+          slot.appendChild(order);
         }
-        el.appendChild(token);
+
+        el.appendChild(slot);
       }
 
       el.addEventListener('click', () => onTileClick(x, y));
@@ -146,6 +195,15 @@ export function renderBoard(container, state, onTileClick, options = {}) {
   }
 
   container.appendChild(grid);
+}
+
+function createFallbackToken(unit) {
+  const token = document.createElement('div');
+  const factionCls = unit.faction === 'hero' ? 'unit-hero' : 'unit-enemy';
+  token.className = `unit-token ${factionCls}`;
+  token.style.background = unit.color;
+  token.textContent = unit.shortLabel;
+  return token;
 }
 
 /**

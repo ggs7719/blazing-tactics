@@ -1,4 +1,10 @@
 import { ALL_HERO_IDS, HERO_DEFS } from '../data/heroes.js';
+import {
+  getAssetUrl,
+  getPortraitFile,
+  getUnitSpriteFile,
+  isAssetAvailable
+} from './assets.js';
 
 const PHASE_LABEL = {
   ENEMY_INTENT: '敵人意圖階段',
@@ -7,10 +13,12 @@ const PHASE_LABEL = {
   BATTLE_OVER: '戰鬥結束'
 };
 
-export function renderTopBar(container, state, activeEnemyName = null) {
+export function renderTopBar(container, state, options = {}) {
+  const { activeEnemyName = null, cutinEnabled = true, onToggleCutin = null } = options;
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
     : PHASE_LABEL[state.phase] ?? state.phase;
+
   container.innerHTML = `
     <div class="top-bar-row">
       <div class="stage-title">${state.stage.name}</div>
@@ -18,21 +26,33 @@ export function renderTopBar(container, state, activeEnemyName = null) {
         <span class="badge">第 ${state.turn} / ${state.stage.turnLimit} 回合</span>
         <span class="badge badge-phase">${phaseText}</span>
         <span class="badge badge-guardian">守護值 ${state.guardian} / ${state.guardianMax}</span>
+        <button class="badge badge-btn" id="btn-toggle-cutin" title="切換面對面戰鬥畫面">
+          戰鬥特寫：${cutinEnabled ? '開' : '關'}
+        </button>
       </div>
     </div>
     <div class="mission-text">
       任務：${state.stage.missionText}（註：場上現存敵人全部擊倒即立刻勝利，無須等待第 3 回合增援。）
     </div>
   `;
+
+  if (onToggleCutin) {
+    container.querySelector('#btn-toggle-cutin')?.addEventListener('click', onToggleCutin);
+  }
 }
 
 export function renderRosterBar(container, selectedHeroIds, onToggleHero, onApplyRoster) {
   const chips = ALL_HERO_IDS.map((id) => {
     const def = HERO_DEFS[id];
     const active = selectedHeroIds.includes(id);
+    const pFile = getPortraitFile(id);
+    const avatarHtml = isAssetAvailable(pFile)
+      ? `<img class="chip-portrait" src="${getAssetUrl(pFile)}" alt="${def.name}" />`
+      : '';
     return `
       <button class="roster-chip ${active ? 'active' : ''}" data-hero-id="${id}">
-        ${def.name}（${def.weaponLabel}｜HP ${def.maxHp}｜移 ${def.move}）
+        ${avatarHtml}
+        <span>${def.name}（${def.weaponLabel}）</span>
       </button>
     `;
   }).join('');
@@ -40,7 +60,7 @@ export function renderRosterBar(container, selectedHeroIds, onToggleHero, onAppl
   container.innerHTML = `
     <div class="roster-choices">${chips}</div>
     <button class="btn btn-accent" id="btn-apply-roster" ${selectedHeroIds.length !== 3 ? 'disabled' : ''}>
-      切換出戰 3 人並重開 (${selectedHeroIds.length}/3)
+      切換出戰 (${selectedHeroIds.length}/3)
     </button>
   `;
 
@@ -104,10 +124,20 @@ export function renderHud(container, state, handlers) {
       const sel = h.id === state.selectedHeroId ? 'selected' : '';
       const dead = !h.alive ? 'dead' : '';
       const statusText = !h.alive ? '已倒下' : h.hasActed ? '已結束' : h.hasMoved ? '已移動（可取消）' : '可行動';
+      const pFile = getPortraitFile(h.defId);
+      const portraitHtml = isAssetAvailable(pFile)
+        ? `<img class="hero-card-portrait" src="${getAssetUrl(pFile)}" alt="${h.name}" />`
+        : `<div class="hero-card-portrait-fallback" style="background:${h.color}">${h.shortLabel}</div>`;
+
       return `
         <button class="hero-card ${sel} ${dead}" data-select-hero="${h.id}" ${!h.alive ? 'disabled' : ''}>
-          <div class="hero-card-name">${h.name}（${h.weaponLabel}）</div>
-          <div class="hero-card-meta">HP ${h.hp}/${h.maxHp}｜移動 ${h.move}</div>
+          <div class="hero-card-top">
+            ${portraitHtml}
+            <div class="hero-card-info">
+              <div class="hero-card-name">${h.name}（${h.weaponLabel}）</div>
+              <div class="hero-card-meta">HP ${h.hp}/${h.maxHp}｜移 ${h.move}</div>
+            </div>
+          </div>
           <div class="hero-card-meta">${h.attack.name}（射程 ${h.attack.minRange}-${h.attack.maxRange}）</div>
           <div class="hero-card-meta">${statusText}</div>
         </button>
@@ -126,7 +156,7 @@ export function renderHud(container, state, handlers) {
     ${previewHtml}
     <div class="hero-cards">${cardsHtml}</div>
     <div class="action-row">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button class="btn" id="btn-cancel-move" ${
           !selectedHero || !selectedHero.hasMoved || selectedHero.hasActed || state.result ? 'disabled' : ''
         }>取消移動</button>
@@ -134,7 +164,7 @@ export function renderHud(container, state, handlers) {
           !selectedHero || selectedHero.hasActed || state.result ? 'disabled' : ''
         }>待機</button>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button class="btn btn-primary" id="btn-end-turn" ${
           state.phase !== 'PLAYER_TURN' || state.result ? 'disabled' : ''
         }>結束本回合</button>
@@ -142,7 +172,7 @@ export function renderHud(container, state, handlers) {
       </div>
     </div>
     <div class="log-box">
-      ${logsHtml || '<div>點選下方英雄或棋盤單位開始移動與攻擊（紅格為敵人鎖定攻擊）。</div>'}
+      ${logsHtml || '<div>點選英雄移動或攻擊（藍圈＝我方、紅圈＝敵方）。</div>'}
     </div>
   `;
 
@@ -155,4 +185,65 @@ export function renderHud(container, state, handlers) {
   container.querySelector('#btn-restart')?.addEventListener('click', handlers.onRestart);
   container.querySelector('#btn-confirm-attack')?.addEventListener('click', handlers.onConfirmAttack);
   container.querySelector('#btn-cancel-preview')?.addEventListener('click', handlers.onCancelPreview);
+}
+
+/**
+ * 面對面戰鬥畫面（規格書 9.1 / 素材整合要求 4）：
+ * 用 attack 圖與 hurt 圖放大呈現，旁邊顯示 portrait 頭像與血量，可點擊跳過
+ */
+export function renderCombatCutin(container, cutin, onSkip) {
+  if (!cutin) {
+    container.innerHTML = '';
+    container.classList.remove('is-open');
+    return;
+  }
+
+  const atkSprite = getUnitSpriteFile(cutin.attacker.defId, cutin.isSweep ? 'sweep' : 'attack');
+  const defSprite = getUnitSpriteFile(cutin.defender.defId, 'hurt');
+  const atkPortrait = getPortraitFile(cutin.attacker.defId);
+  const defPortrait = getPortraitFile(cutin.defender.defId);
+
+  const renderFighter = (unit, spriteFile, portraitFile, sideCls) => {
+    const spriteHtml = isAssetAvailable(spriteFile)
+      ? `<img class="cutin-sprite" src="${getAssetUrl(spriteFile)}" alt="${unit.name}" />`
+      : `<div class="cutin-sprite-fallback" style="background:${unit.color}">${unit.shortLabel}</div>`;
+    const portraitHtml = isAssetAvailable(portraitFile)
+      ? `<img class="cutin-portrait" src="${getAssetUrl(portraitFile)}" alt="${unit.name}" />`
+      : '';
+    const pct = Math.max(0, Math.round((unit.hp / unit.maxHp) * 100));
+
+    return `
+      <div class="cutin-fighter ${sideCls}">
+        <div class="cutin-header">
+          ${portraitHtml}
+          <div class="cutin-meta">
+            <div class="cutin-name">${unit.name}</div>
+            <div class="cutin-hp-bar">
+              <div class="cutin-hp-fill ${unit.faction === 'hero' ? 'hp-hero' : 'hp-enemy'}" style="width:${pct}%"></div>
+            </div>
+            <div class="cutin-hp-text">HP ${unit.hp} / ${unit.maxHp}</div>
+          </div>
+        </div>
+        <div class="cutin-stage">${spriteHtml}</div>
+      </div>
+    `;
+  };
+
+  container.classList.add('is-open');
+  container.innerHTML = `
+    <div class="cutin-card" role="dialog" aria-label="面對面戰鬥畫面">
+      <div class="cutin-grid">
+        ${renderFighter(cutin.attacker, atkSprite, atkPortrait, 'side-attacker')}
+        <div class="cutin-center">
+          <div class="cutin-skill">${cutin.skillName}</div>
+          <div class="cutin-dmg">-${cutin.damage}</div>
+          ${cutin.note ? `<div class="cutin-note">${cutin.note}</div>` : ''}
+          <div class="cutin-skip">點擊任意處跳過</div>
+        </div>
+        ${renderFighter(cutin.defender, defSprite, defPortrait, 'side-defender')}
+      </div>
+    </div>
+  `;
+
+  container.onclick = onSkip;
 }
