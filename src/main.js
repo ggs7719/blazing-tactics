@@ -47,12 +47,12 @@ app.innerHTML = `
   <div class="help-overlay" id="help-overlay"></div>
   <div class="help-overlay" id="mobile-menu-overlay"></div>
   <div class="app-shell">
-    <div class="top-bar" id="top-bar"></div>
     <div class="main-stage">
       <div class="board-column">
         <div class="board-wrap" id="board-wrap"></div>
       </div>
       <div class="side-column">
+        <div class="top-bar" id="top-bar"></div>
         <div class="hud-panel" id="hud-panel"></div>
       </div>
     </div>

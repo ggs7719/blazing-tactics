@@ -77,12 +77,11 @@ body {
 .app-shell {
   width: 100%;
   height: 100dvh;
-  max-width: 1240px;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 8px 12px;
+  padding: 6px 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
   overflow: hidden;
 }
 
@@ -175,29 +174,35 @@ body {
   text-overflow: ellipsis;
 }
 
-/* 左右橫向雙欄主區域 */
+/* 左右 60% / 40% 雙欄主區域（頂列合併於右側） */
 .main-stage {
   flex: 1 1 auto;
   min-height: 0;
-  display: flex;
-  flex-direction: row;
-  gap: 12px;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 60% 40%;
+  gap: 8px;
   align-items: stretch;
   overflow: hidden;
 }
 
 .board-column {
-  flex: 0 0 auto;
+  width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
 .board-wrap {
-  height: 100%;
+  height: min(100%, 58vw);
+  width: min(100%, 96dvh);
+  max-width: 100%;
   max-height: 100%;
-  max-width: 48vw;
   aspect-ratio: 1 / 1;
 }
 
@@ -216,12 +221,12 @@ body {
 }
 
 .side-column {
-  flex: 1 1 auto;
-  min-width: 340px;
+  width: 100%;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   overflow: hidden;
 }
 
@@ -1516,7 +1521,7 @@ body {
   gap: 8px;
 }
 
-/* 手機橫向緊湊自適應（方案 B：棋盤最大化＋精簡右側操控＋浮動資訊抽屜） */
+/* 手機橫向緊湊自適應（左側 60% 全高棋盤＋右側 40% 合併頂列與操作） */
 @media (max-height: 520px) {
   .desktop-only {
     display: none !important;
@@ -1525,18 +1530,30 @@ body {
     display: inline-flex !important;
   }
   .app-shell {
-    padding: 2px 4px;
-    gap: 3px;
+    padding: 3px 5px;
+  }
+  .main-stage {
+    grid-template-columns: 60% 40%;
+    gap: 5px;
+  }
+  .board-wrap {
+    height: min(100%, 58vw);
+    width: min(100%, 98dvh);
+  }
+  .side-column {
+    min-width: 0;
+    gap: 4px;
   }
   .top-bar {
-    padding: 2px 6px;
-    gap: 0;
+    padding: 3px 6px;
+    gap: 2px;
   }
   .top-bar-row {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    gap: 3px;
   }
   .stage-title {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -1544,19 +1561,8 @@ body {
     display: none;
   }
   .badge {
-    font-size: 0.64rem;
+    font-size: 0.62rem;
     padding: 1px 5px;
-  }
-  .main-stage {
-    gap: 5px;
-  }
-  .board-wrap {
-    height: 100%;
-    max-width: 66vw;
-  }
-  .side-column {
-    min-width: 195px;
-    gap: 4px;
   }
   .hud-panel {
     padding: 4px 5px;
