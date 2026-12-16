@@ -377,15 +377,17 @@ function applyDamageToUnit(state, unitId, amount) {
 }
 
 export function executeAttack(state, attackerId, targetPos) {
-  if (state.phase !== 'PLAYER_TURN' || state.result) return false;
+  if (state.phase !== 'PLAYER_TURN' || state.result) return null;
   const preview = previewAttack(state, attackerId, targetPos);
-  if (!preview) return false;
+  if (!preview) return null;
 
   const attacker = state.heroes.find((h) => h.id === attackerId);
   const target = state.enemies.find((e) => e.id === preview.targetId);
+  const events = [];
 
   // 1. 基礎傷害
   applyDamageToUnit(state, target.id, preview.damage);
+  events.push({ type: 'damage', x: target.x, y: target.y, amount: preview.damage, unitId: target.id });
   state.logs.push(`${attacker.name} 使用「${attacker.attack.name}」對 ${target.name} 造成 ${preview.damage} 點傷害`);
 
   // 2. 若目標仍存活且有推擠，執行推擠與撞擊傷害
@@ -393,6 +395,9 @@ export function executeAttack(state, attackerId, targetPos) {
     const sim = preview.pushSim;
     target.x = sim.to.x;
     target.y = sim.to.y;
+    if (sim.moved) {
+      events.push({ type: 'push', x: sim.to.x, y: sim.to.y, unitId: target.id });
+    }
 
     if (sim.extinguished) target.burningTicks = 0;
     if (sim.ignited) target.burningTicks = 2;
@@ -402,6 +407,7 @@ export function executeAttack(state, attackerId, targetPos) {
       const u =
         state.enemies.find((e) => e.id === cd.unitId) ??
         state.heroes.find((h) => h.id === cd.unitId);
+      events.push({ type: 'collision', x: u.x, y: u.y, amount: cd.amount, unitId: u.id });
       state.logs.push(`${u.name} 受撞擊傷害 ${cd.amount} 點`);
     }
   }
@@ -412,59 +418,83 @@ export function executeAttack(state, attackerId, targetPos) {
   state.pendingPreview = null;
 
   checkBattleOutcome(state);
-  return true;
+  return events;
 }
 
 /**
- * 結束玩家階段並執行「階段 3：敵人執行階段」（規格書 3.2）
+ * 開始敵人執行階段，回傳依序行動的敵人 ID 清單
  */
-export function endPlayerTurn(state) {
-  if (state.phase !== 'PLAYER_TURN' || state.result) return;
-
+export function beginEnemyExecutePhase(state) {
+  if (state.phase !== 'PLAYER_TURN' || state.result) return [];
   state.phase = 'ENEMY_EXECUTE';
   state.selectedHeroId = null;
   state.pendingPreview = null;
 
-  const orderedEnemies = [...state.enemies]
+  return [...state.enemies]
     .filter((e) => e.alive)
-    .sort((a, b) => a.intentOrder - b.intentOrder);
+    .sort((a, b) => a.intentOrder - b.intentOrder)
+    .map((e) => e.id);
+}
 
-  for (const enemy of orderedEnemies) {
-    if (!enemy.alive) continue;
-    const lockedTiles = getEnemyLockedAttackTiles(enemy, state.map.width, state.map.height);
-    if (lockedTiles.length === 0) continue;
+/**
+ * 執行單一敵人的鎖定攻擊（供 UI 逐隻播放過程，亦供 endPlayerTurn 同步呼叫）
+ */
+export function executeSingleEnemyAction(state, enemyId) {
+  const events = [];
+  if (state.result) return events;
 
-    for (const tileAttack of lockedTiles) {
-      const structure = getStructureAt(state, tileAttack.x, tileAttack.y);
-      if (structure) {
-        state.guardian = Math.max(0, state.guardian - 1);
-        state.logs.push(`${enemy.name} 擊中${structure.name}，守護值 -1（剩餘 ${state.guardian}）`);
-        if (checkBattleOutcome(state)) return;
-        continue;
-      }
+  const enemy = state.enemies.find((e) => e.id === enemyId && e.alive);
+  if (!enemy) return events;
 
-      const victim = getUnitAt(state, tileAttack.x, tileAttack.y);
-      if (victim) {
-        const victimTile = getTile(state, victim.x, victim.y);
-        const numbers = calculateCombatPreviewNumbers(enemy, victim, victimTile);
-        applyDamageToUnit(state, victim.id, numbers.damage);
-        state.logs.push(`${enemy.name} 攻擊 ${victim.name} 造成 ${numbers.damage} 點傷害`);
+  const lockedTiles = getEnemyLockedAttackTiles(enemy, state.map.width, state.map.height);
+  if (lockedTiles.length === 0) return events;
 
-        if (victim.alive && numbers.pushDistance > 0 && tileAttack.dir) {
-          const sim = simulatePush(state, victim.id, tileAttack.dir, numbers.pushDistance);
-          victim.x = sim.to.x;
-          victim.y = sim.to.y;
-          for (const cd of sim.collisionDamages) {
-            applyDamageToUnit(state, cd.unitId, cd.amount);
-          }
+  for (const tileAttack of lockedTiles) {
+    const structure = getStructureAt(state, tileAttack.x, tileAttack.y);
+    if (structure) {
+      state.guardian = Math.max(0, state.guardian - 1);
+      events.push({ type: 'guardian', x: tileAttack.x, y: tileAttack.y, amount: 1 });
+      state.logs.push(`${enemy.name} 擊中${structure.name}，守護值 -1（剩餘 ${state.guardian}）`);
+      if (checkBattleOutcome(state)) return events;
+      continue;
+    }
+
+    const victim = getUnitAt(state, tileAttack.x, tileAttack.y);
+    if (victim) {
+      const victimTile = getTile(state, victim.x, victim.y);
+      const numbers = calculateCombatPreviewNumbers(enemy, victim, victimTile);
+      applyDamageToUnit(state, victim.id, numbers.damage);
+      events.push({ type: 'damage', x: victim.x, y: victim.y, amount: numbers.damage, unitId: victim.id });
+      state.logs.push(`${enemy.name} 攻擊 ${victim.name} 造成 ${numbers.damage} 點傷害`);
+
+      if (victim.alive && numbers.pushDistance > 0 && tileAttack.dir) {
+        const sim = simulatePush(state, victim.id, tileAttack.dir, numbers.pushDistance);
+        victim.x = sim.to.x;
+        victim.y = sim.to.y;
+        if (sim.moved) {
+          events.push({ type: 'push', x: sim.to.x, y: sim.to.y, unitId: victim.id });
         }
-
-        if (checkBattleOutcome(state)) return;
+        for (const cd of sim.collisionDamages) {
+          applyDamageToUnit(state, cd.unitId, cd.amount);
+          const u =
+            state.enemies.find((e) => e.id === cd.unitId) ??
+            state.heroes.find((h) => h.id === cd.unitId);
+          events.push({ type: 'collision', x: u.x, y: u.y, amount: cd.amount, unitId: u.id });
+        }
       }
+
+      if (checkBattleOutcome(state)) return events;
     }
   }
 
-  // 回合推進與守衛回合達標檢查（規格書 2.3：守住祭壇 4 回合）
+  return events;
+}
+
+/**
+ * 結束敵人執行階段：檢查守衛回合數並進入下一回合意圖階段
+ */
+export function finishEnemyExecutePhase(state) {
+  if (state.result) return;
   if (state.turn >= state.stage.turnLimit) {
     state.result = {
       status: 'victory',
@@ -476,6 +506,21 @@ export function endPlayerTurn(state) {
 
   state.turn += 1;
   runEnemyIntentPhase(state);
+}
+
+/**
+ * 結束玩家階段並同步執行「階段 3：敵人執行階段」（規格書 3.2）
+ */
+export function endPlayerTurn(state) {
+  const orderIds = beginEnemyExecutePhase(state);
+  if (orderIds.length === 0 && state.phase !== 'ENEMY_EXECUTE') return;
+
+  for (const id of orderIds) {
+    executeSingleEnemyAction(state, id);
+    if (state.result) return;
+  }
+
+  finishEnemyExecutePhase(state);
 }
 
 /**

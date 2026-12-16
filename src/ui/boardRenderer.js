@@ -12,7 +12,8 @@ const TERRAIN_ICON = {
   [TERRAIN.SCORCHED]: '·'
 };
 
-export function renderBoard(container, state, onTileClick) {
+export function renderBoard(container, state, onTileClick, options = {}) {
+  const { activeEnemyId = null } = options;
   container.innerHTML = '';
   const grid = document.createElement('div');
   grid.className = 'board-grid';
@@ -122,7 +123,9 @@ export function renderBoard(container, state, onTileClick) {
       const unit = getUnitAt(state, x, y);
       if (unit) {
         const token = document.createElement('div');
-        token.className = `unit-token ${unit.hasActed ? 'acted' : ''}`;
+        const factionCls = unit.faction === 'hero' ? 'unit-hero' : 'unit-enemy';
+        const actingCls = unit.id === activeEnemyId ? 'is-acting' : '';
+        token.className = `unit-token ${factionCls} ${actingCls} ${unit.hasActed ? 'acted' : ''}`;
         token.style.background = unit.color;
         token.innerHTML = `
           <span>${unit.shortLabel}</span>
@@ -143,4 +146,28 @@ export function renderBoard(container, state, onTileClick) {
   }
 
   container.appendChild(grid);
+}
+
+/**
+ * 在棋盤格上播放傷害／撞擊／守護值減少的動態效果
+ */
+export function playBoardEffects(container, events = []) {
+  for (const ev of events) {
+    if (ev.type !== 'damage' && ev.type !== 'collision' && ev.type !== 'guardian') continue;
+    const tileEl = container.querySelector(`.tile[data-x="${ev.x}"][data-y="${ev.y}"]`);
+    if (!tileEl) continue;
+
+    tileEl.classList.remove('fx-hit-shake');
+    void tileEl.offsetWidth;
+    tileEl.classList.add('fx-hit-shake');
+
+    const pop = document.createElement('span');
+    pop.className = `fx-dmg-pop ${ev.type === 'guardian' ? 'fx-guardian' : ''}`;
+    if (ev.type === 'guardian') pop.textContent = `護-${ev.amount}`;
+    else if (ev.type === 'collision') pop.textContent = `撞-${ev.amount}`;
+    else pop.textContent = `-${ev.amount}`;
+
+    tileEl.appendChild(pop);
+    setTimeout(() => pop.remove(), 800);
+  }
 }

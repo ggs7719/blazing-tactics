@@ -7,13 +7,16 @@ const PHASE_LABEL = {
   BATTLE_OVER: '戰鬥結束'
 };
 
-export function renderTopBar(container, state) {
+export function renderTopBar(container, state, activeEnemyName = null) {
+  const phaseText = activeEnemyName
+    ? `敵人執行（${activeEnemyName} 行動中）`
+    : PHASE_LABEL[state.phase] ?? state.phase;
   container.innerHTML = `
     <div class="top-bar-row">
       <div class="stage-title">${state.stage.name}</div>
       <div class="badges">
         <span class="badge">第 ${state.turn} / ${state.stage.turnLimit} 回合</span>
-        <span class="badge badge-phase">${PHASE_LABEL[state.phase] ?? state.phase}</span>
+        <span class="badge badge-phase">${phaseText}</span>
         <span class="badge badge-guardian">守護值 ${state.guardian} / ${state.guardianMax}</span>
       </div>
     </div>

@@ -508,9 +508,8 @@ body {
 }
 
 .unit-token {
-  width: 78%;
-  height: 78%;
-  border-radius: 6px;
+  width: 80%;
+  height: 80%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -518,14 +517,75 @@ body {
   font-weight: 700;
   font-size: 0.78rem;
   color: #fff;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.55);
   position: relative;
   z-index: 2;
+  transition: transform 0.15s ease;
+}
+
+/* 我方英雄：圓形＋亮藍邊框，與敵方明確區隔 */
+.unit-hero {
+  border-radius: 50%;
+  border: 2.5px solid #93c5fd;
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.55);
+}
+
+/* 敵方單位：方形銳角＋暗紅框＋編號，防止誤觸 */
+.unit-enemy {
+  border-radius: 4px;
+  border: 2.5px solid #fca5a5;
+  box-shadow: 0 0 6px rgba(220, 38, 38, 0.5);
+}
+
+.unit-enemy.is-acting {
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.95);
+  transform: scale(1.1);
 }
 
 .unit-token.acted {
-  opacity: 0.55;
-  filter: grayscale(0.4);
+  opacity: 0.52;
+  filter: grayscale(0.45);
+}
+
+/* 傷害動態效果：震動閃爍與飄字 */
+@keyframes hitShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px) scale(1.04); filter: brightness(1.6); }
+  40% { transform: translateX(4px) scale(1.04); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes dmgPop {
+  0% { opacity: 1; transform: translate(-50%, 0) scale(0.85); }
+  30% { opacity: 1; transform: translate(-50%, -10px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -26px) scale(0.95); }
+}
+
+.tile.fx-hit-shake {
+  animation: hitShake 0.38s ease;
+  box-shadow: inset 0 0 0 3px #fef08a;
+}
+
+.fx-dmg-pop {
+  position: absolute;
+  top: 25%;
+  left: 50%;
+  transform: translate(-50%, 0);
+  z-index: 10;
+  pointer-events: none;
+  font-weight: 900;
+  font-size: 0.95rem;
+  color: #fef08a;
+  text-shadow: 0 1px 3px #000, 0 0 6px #dc2626;
+  animation: dmgPop 0.78s ease-out forwards;
+  white-space: nowrap;
+}
+
+.fx-dmg-pop.fx-guardian {
+  color: #fdba74;
+  text-shadow: 0 1px 3px #000, 0 0 6px #ea580c;
 }
 
 .unit-hp {
