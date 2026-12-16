@@ -20,11 +20,13 @@ export function renderTopBar(container, state, options = {}) {
   const {
     activeEnemyName = null,
     cutinEnabled = true,
+    isFullscreen = false,
     onToggleCutin = null,
+    onToggleFullscreen = null,
     onOpenHelp = null,
     onOpenRoster = null
   } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.9 v10';
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.10 v11';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
@@ -38,6 +40,7 @@ export function renderTopBar(container, state, options = {}) {
         <span class="badge badge-phase">${phaseText}</span>
         <span class="badge badge-guardian">守護值 ${state.guardian} / ${state.guardianMax}</span>
         <button class="badge badge-btn" id="btn-open-roster">更換出戰</button>
+        <button class="badge badge-btn" id="btn-fullscreen">${isFullscreen ? '退出全螢幕' : '全螢幕'}</button>
         <button class="badge badge-btn" id="btn-toggle-cutin" title="切換面對面戰鬥畫面">
           戰鬥特寫：${cutinEnabled ? '開' : '關'}
         </button>
@@ -52,6 +55,9 @@ export function renderTopBar(container, state, options = {}) {
 
   if (onToggleCutin) {
     container.querySelector('#btn-toggle-cutin')?.addEventListener('click', onToggleCutin);
+  }
+  if (onToggleFullscreen) {
+    container.querySelector('#btn-fullscreen')?.addEventListener('click', onToggleFullscreen);
   }
   if (onOpenHelp) {
     container.querySelector('#btn-open-help')?.addEventListener('click', onOpenHelp);

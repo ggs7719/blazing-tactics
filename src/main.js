@@ -208,6 +208,53 @@ async function confirmPendingAttack() {
   }
 }
 
+function isDocFullscreen() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function toggleFullscreen() {
+  const el = document.documentElement;
+  if (isDocFullscreen()) {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+    return;
+  }
+
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) {
+    showPhaseBanner({
+      tone: 'player',
+      title: '📱 手機全螢幕提示',
+      subtitle: '此瀏覽器（如 iPhone Safari）不支援網頁按鈕隱藏網址列，請點瀏覽器「分享 → 加入主畫面」即可全螢幕遊玩！'
+    }, 0);
+    return;
+  }
+
+  try {
+    const p = req.call(el, { navigationUI: 'hide' });
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        screen.orientation?.lock?.('landscape').catch(() => {});
+      }).catch(() => {
+        showPhaseBanner({
+          tone: 'player',
+          title: '📱 無法自動進入全螢幕',
+          subtitle: '請使用瀏覽器選單「加入主畫面」或手動隱藏網址列以獲得完整畫面。'
+        }, 0);
+      });
+    }
+  } catch {
+    showPhaseBanner({
+      tone: 'player',
+      title: '📱 手機全螢幕提示',
+      subtitle: '請點瀏覽器「分享 → 加入主畫面」即可全螢幕遊玩！'
+    }, 0);
+  }
+}
+
+document.addEventListener('fullscreenchange', () => renderAll());
+document.addEventListener('webkitfullscreenchange', () => renderAll());
+
 function renderAll() {
   const activeEnemy = activeEnemyId
     ? state.enemies.find((e) => e.id === activeEnemyId)
@@ -219,6 +266,8 @@ function renderAll() {
   renderTopBar(topBarEl, state, {
     activeEnemyName: activeEnemyLabel,
     cutinEnabled,
+    isFullscreen: isDocFullscreen(),
+    onToggleFullscreen: toggleFullscreen,
     onToggleCutin: () => {
       cutinEnabled = !cutinEnabled;
       renderAll();
