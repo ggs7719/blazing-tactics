@@ -16,7 +16,7 @@ const PHASE_LABEL = {
 
 export function renderTopBar(container, state, options = {}) {
   const { activeEnemyName = null, cutinEnabled = true, onToggleCutin = null, onOpenHelp = null } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.0.3 v03';
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.0.4 v04';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
@@ -232,9 +232,9 @@ function renderInspectorContent(state, unit) {
   }
 
   const isHero = unit.faction === 'hero';
-  const pFile = getPortraitFile(unit.defId);
-  const imgHtml = isAssetAvailable(pFile)
-    ? `<img class="inspector-portrait ${isHero ? 'is-hero' : 'is-enemy'}" src="${getAssetUrl(pFile)}" alt="${unit.name}" />`
+  const spriteFile = getUnitSpriteFile(unit.defId, 'idle');
+  const imgHtml = isAssetAvailable(spriteFile)
+    ? `<img class="inspector-full-sprite" src="${getAssetUrl(spriteFile)}" alt="${unit.name}" />`
     : `<div class="inspector-fallback" style="background:${unit.color}">${unit.shortLabel}</div>`;
 
   const triHint = {
@@ -261,16 +261,18 @@ function renderInspectorContent(state, unit) {
     : `<span class="inspector-tag tag-enemy">敵方 #${unit.intentOrder}</span>`;
 
   return `
-    <div class="inspector-top">
-      ${imgHtml}
-      <div class="inspector-main">
-        <div class="inspector-title">${factionBadge} ${unit.name}（${unit.weaponLabel}）</div>
-        <div class="inspector-stats">HP ${unit.hp}/${unit.maxHp}｜移動 ${unit.move}｜位置 (${unit.x},${unit.y})</div>
+    <div class="inspector-layout">
+      <div class="inspector-sprite-box ${isHero ? 'is-hero' : 'is-enemy'}">
+        ${imgHtml}
       </div>
-    </div>
-    <div class="inspector-detail">
-      <b>${unit.attack.name}</b>：射程 ${unit.attack.minRange}-${unit.attack.maxRange}${unit.attack.lineOnly ? '（直線）' : ''}、傷害 ${unit.attack.damage}、${pushText}<br/>
-      <span class="inspector-sub">${extraLine}</span>
+      <div class="inspector-text-col">
+        <div class="inspector-title">${factionBadge} ${unit.name}（${unit.weaponLabel}）</div>
+        <div class="inspector-stats">HP ${unit.hp}/${unit.maxHp}｜移動 ${unit.move}｜(${unit.x},${unit.y})</div>
+        <div class="inspector-detail">
+          <b>${unit.attack.name}</b>：射程 ${unit.attack.minRange}-${unit.attack.maxRange}${unit.attack.lineOnly ? '（直線）' : ''}、傷 ${unit.attack.damage}、${pushText}
+        </div>
+        <div class="inspector-sub">${extraLine}</div>
+      </div>
     </div>
   `;
 }
