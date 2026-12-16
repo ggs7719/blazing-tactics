@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>領主 2D 骨架 (Rig) 效果預覽 — 烈焰戰棋</title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --panel: #1e293b;
+        --border: #334155;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, 'Microsoft JhengHei', sans-serif;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      .rig-shell {
+        max-width: 1100px;
+        height: 100dvh;
+        margin: 0 auto;
+        padding: 10px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .rig-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px 14px;
+      }
+      .rig-title { font-weight: 700; font-size: 1rem; }
+      .rig-link {
+        color: #93c5fd;
+        text-decoration: none;
+        font-size: 0.85rem;
+        border: 1px solid #3b82f6;
+        padding: 4px 10px;
+        border-radius: 6px;
+      }
+      .rig-main {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 1fr 340px;
+        gap: 12px;
+      }
+      .rig-stage {
+        position: relative;
+        background: radial-gradient(circle at 50% 60%, #1e293b 0%, #020617 100%);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .rig-stage canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .rig-controls {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        overflow-y: auto;
+      }
+      .preset-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+      }
+      .btn {
+        min-height: 38px;
+        border-radius: 7px;
+        border: 1px solid var(--border);
+        background: #0f172a;
+        color: var(--text);
+        font-weight: 600;
+        cursor: pointer;
+        font-size: 0.82rem;
+      }
+      .btn.active {
+        background: #1d4ed8;
+        border-color: #60a5fa;
+      }
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.85rem;
+        cursor: pointer;
+      }
+      .slider-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        border-top: 1px solid var(--border);
+        padding-top: 8px;
+      }
+      .slider-row {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+      .slider-row input { width: 100%; }
+      .rig-note {
+        font-size: 0.76rem;
+        color: var(--muted);
+        line-height: 1.45;
+        border-top: 1px solid var(--border);
+        padding-top: 8px;
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/rig-CBpUrkDx.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
+  </head>
+  <body>
+    <div id="rig-app"></div>
+  </body>
+</html>
