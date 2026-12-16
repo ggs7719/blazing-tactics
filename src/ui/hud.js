@@ -27,7 +27,7 @@ export function renderTopBar(container, state, options = {}) {
     onOpenRoster = null,
     onOpenMobileMenu = null
   } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.16 v17';
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.17 v18';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
@@ -86,7 +86,7 @@ export function renderMobileMenuModal(container, isOpen, options = {}) {
     onToggleCutin,
     onOpenHelp
   } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.16 v17';
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.17 v18';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
 
   container.classList.add('is-open');

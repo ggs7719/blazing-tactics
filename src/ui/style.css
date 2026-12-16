@@ -73,13 +73,13 @@ body {
   }
 }
 
-/* 全畫面橫向容器（單頁免捲動） */
+/* 全畫面橫向容器（單頁免捲動＋安全區避讓） */
 .app-shell {
   width: 100%;
   height: 100dvh;
   max-width: 1240px;
   margin: 0 auto;
-  padding: 8px 12px;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1525,36 +1525,52 @@ body {
   gap: 8px;
 }
 
-/* 手機橫向緊湊自適應（與桌機版完全相同的呈現方式，等比縮小間距與字級） */
+/* 手機橫向緊湊自適應（避開動態島、放大地圖、消除底部留白） */
 @media (max-height: 520px) {
   .app-shell {
-    padding: 3px 6px;
-    gap: 4px;
+    padding: max(2px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(2px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    gap: 3px;
   }
   .main-stage {
-    grid-template-columns: auto minmax(260px, 1fr);
+    grid-template-columns: auto minmax(220px, 1fr);
     grid-template-rows: auto 1fr;
-    gap: 4px 6px;
+    gap: 3px 6px;
   }
   .top-bar {
     grid-column: 1 / -1;
     grid-row: 1;
-    padding: 3px 6px;
-    gap: 2px;
+    padding: 2px 6px;
+    gap: 0;
   }
   .top-bar-row {
-    flex-wrap: wrap;
-    gap: 3px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 6px;
   }
   .stage-title {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
+    flex-shrink: 0;
+  }
+  .badge-version {
+    font-size: 0.56rem;
+    padding: 1px 4px;
   }
   .mission-text {
     display: none;
   }
+  .badges {
+    flex-wrap: nowrap;
+    gap: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .badges::-webkit-scrollbar {
+    display: none;
+  }
   .badge {
-    font-size: 0.6rem;
+    font-size: 0.58rem;
     padding: 1px 5px;
+    flex-shrink: 0;
   }
   .board-column {
     grid-column: 1;
@@ -1562,19 +1578,20 @@ body {
   }
   .board-wrap {
     height: 100%;
-    max-width: 46vw;
+    max-width: 54vw;
   }
   .hud-panel {
     grid-column: 2;
     grid-row: 2;
-    padding: 4px 6px;
-    gap: 4px;
+    padding: 4px 5px;
+    gap: 3px;
+    justify-content: space-between;
   }
   .hud-actions-section {
-    gap: 4px;
+    gap: 3px;
   }
   .hero-cards {
-    gap: 4px;
+    gap: 3px;
   }
   .hero-card {
     padding: 3px 4px;
@@ -1585,67 +1602,69 @@ body {
   }
   .hero-card-portrait,
   .hero-card-portrait-fallback {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
   }
   .hero-card-name {
-    font-size: 0.64rem;
+    font-size: 0.62rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .hero-card-meta {
-    font-size: 0.56rem;
+    font-size: 0.54rem;
   }
   .status-pill {
-    font-size: 0.54rem;
+    font-size: 0.52rem;
     padding: 0 4px;
     margin-top: 1px;
   }
   .action-row {
-    gap: 4px;
+    gap: 3px;
   }
   .btn {
     min-height: 24px;
-    padding: 2px 6px;
-    font-size: 0.64rem;
+    padding: 2px 5px;
+    font-size: 0.62rem;
   }
   .hud-bottom-grid {
-    min-height: 60px;
+    flex: 1 1 auto;
+    min-height: 54px;
     gap: 4px;
   }
   .unit-inspector {
-    padding: 4px 6px;
+    padding: 4px 5px;
   }
   .inspector-sprite-box {
-    height: 52px;
-    min-height: 52px;
+    height: 44px;
+    min-height: 44px;
   }
   .inspector-full-sprite {
-    max-height: 46px;
+    max-height: 38px;
   }
   .inspector-title {
-    font-size: 0.66rem;
+    font-size: 0.62rem;
   }
   .inspector-stats,
   .inspector-detail,
   .inspector-sub,
   .inspector-empty {
-    font-size: 0.58rem;
-    line-height: 1.25;
+    font-size: 0.55rem;
+    line-height: 1.22;
   }
   .terrain-box {
-    padding: 4px 6px;
+    padding: 3px 5px;
   }
   .terrain-active {
-    font-size: 0.6rem;
+    font-size: 0.58rem;
   }
   .terrain-legend {
-    font-size: 0.55rem;
+    font-size: 0.52rem;
   }
   .log-box {
-    padding: 4px 6px;
-    font-size: 0.58rem;
+    flex: 1 1 auto;
+    padding: 3px 5px;
+    font-size: 0.56rem;
   }
   .preview-box {
     padding: 4px 6px;
