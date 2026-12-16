@@ -16,13 +16,15 @@ const PHASE_LABEL = {
 
 export function renderTopBar(container, state, options = {}) {
   const { activeEnemyName = null, cutinEnabled = true, onToggleCutin = null, onOpenHelp = null } = options;
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.0.3 v03';
+  const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
     : PHASE_LABEL[state.phase] ?? state.phase;
 
   container.innerHTML = `
     <div class="top-bar-row">
-      <div class="stage-title">${state.stage.name}</div>
+      <div class="stage-title">${state.stage.name} <span class="badge badge-version">${appVersion} ${buildSerial}</span></div>
       <div class="badges">
         <span class="badge">第 ${state.turn} / ${state.stage.turnLimit} 回合</span>
         <span class="badge badge-phase">${phaseText}</span>
