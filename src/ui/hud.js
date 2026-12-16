@@ -24,9 +24,10 @@ export function renderTopBar(container, state, options = {}) {
     onToggleCutin = null,
     onToggleFullscreen = null,
     onOpenHelp = null,
-    onOpenRoster = null
+    onOpenRoster = null,
+    onOpenMobileMenu = null
   } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.10 v11';
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.11 v12';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
@@ -34,18 +35,18 @@ export function renderTopBar(container, state, options = {}) {
 
   container.innerHTML = `
     <div class="top-bar-row">
-      <div class="stage-title">${state.stage.name} <span class="badge badge-version">${appVersion} ${buildSerial}</span></div>
+      <div class="stage-title">${state.stage.name} <span class="badge badge-version desktop-only">${appVersion} ${buildSerial}</span></div>
       <div class="badges">
-        <span class="badge">第 ${state.turn} / ${state.stage.turnLimit} 回合</span>
+        <span class="badge">第 ${state.turn}/${state.stage.turnLimit} 回合</span>
         <span class="badge badge-phase">${phaseText}</span>
-        <span class="badge badge-guardian">守護值 ${state.guardian} / ${state.guardianMax}</span>
-        <button class="badge badge-btn" id="btn-open-roster">更換出戰</button>
-        <button class="badge badge-btn" id="btn-fullscreen">${isFullscreen ? '退出全螢幕' : '全螢幕'}</button>
-        <button class="badge badge-btn" id="btn-toggle-cutin" title="切換面對面戰鬥畫面">
+        <span class="badge badge-guardian">守護 ${state.guardian}/${state.guardianMax}</span>
+        <button class="badge badge-btn desktop-only" id="btn-open-roster">更換出戰</button>
+        <button class="badge badge-btn desktop-only" id="btn-fullscreen">${isFullscreen ? '退出全螢幕' : '全螢幕'}</button>
+        <button class="badge badge-btn desktop-only" id="btn-toggle-cutin" title="切換面對面戰鬥畫面">
           戰鬥特寫：${cutinEnabled ? '開' : '關'}
         </button>
-        <button class="badge badge-btn badge-help" id="btn-open-help">戰鬥說明</button>
-        <a class="badge badge-btn" href="./rig-demo.html" style="text-decoration:none;">2D骨架測試</a>
+        <button class="badge badge-btn badge-help desktop-only" id="btn-open-help">戰鬥說明</button>
+        <button class="badge badge-btn mobile-only" id="btn-mobile-menu">≡ 選單</button>
       </div>
     </div>
     <div class="mission-text">
@@ -65,6 +66,54 @@ export function renderTopBar(container, state, options = {}) {
   if (onOpenRoster) {
     container.querySelector('#btn-open-roster')?.addEventListener('click', onOpenRoster);
   }
+  if (onOpenMobileMenu) {
+    container.querySelector('#btn-mobile-menu')?.addEventListener('click', onOpenMobileMenu);
+  }
+}
+
+export function renderMobileMenuModal(container, isOpen, options = {}) {
+  if (!isOpen) {
+    container.innerHTML = '';
+    container.classList.remove('is-open');
+    return;
+  }
+
+  const {
+    cutinEnabled = true,
+    isFullscreen = false,
+    onClose,
+    onOpenRoster,
+    onToggleFullscreen,
+    onToggleCutin,
+    onOpenHelp
+  } = options;
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.11 v12';
+  const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
+
+  container.classList.add('is-open');
+  container.innerHTML = `
+    <div class="help-card" role="dialog" aria-label="遊戲選單">
+      <div class="help-header">
+        <span class="help-title">遊戲選單（${appVersion} ${buildSerial}）</span>
+        <button class="btn" id="btn-close-mobile-menu">關閉</button>
+      </div>
+      <div class="mobile-menu-grid">
+        <button class="btn" id="mm-roster">更換出戰英雄</button>
+        <button class="btn" id="mm-fullscreen">${isFullscreen ? '退出全螢幕' : '進入全螢幕'}</button>
+        <button class="btn" id="mm-cutin">戰鬥特寫：${cutinEnabled ? '開' : '關'}</button>
+        <button class="btn btn-accent" id="mm-help">戰鬥說明</button>
+      </div>
+    </div>
+  `;
+
+  container.querySelector('#btn-close-mobile-menu')?.addEventListener('click', onClose);
+  container.querySelector('#mm-roster')?.addEventListener('click', () => { onClose?.(); onOpenRoster?.(); });
+  container.querySelector('#mm-fullscreen')?.addEventListener('click', () => { onClose?.(); onToggleFullscreen?.(); });
+  container.querySelector('#mm-cutin')?.addEventListener('click', () => { onToggleCutin?.(); onClose?.(); });
+  container.querySelector('#mm-help')?.addEventListener('click', () => { onClose?.(); onOpenHelp?.(); });
+  container.onclick = (e) => {
+    if (e.target === container) onClose?.();
+  };
 }
 
 /**
@@ -227,40 +276,52 @@ export function renderHud(container, state, handlers) {
     .join('');
 
   const heroAllDone = !selectedHero || (selectedHero.hasMoved && selectedHero.hasActed);
+  const mobileTab = handlers.mobileTab ?? 'actions';
 
   container.innerHTML = `
     ${bannerHtml}
     ${previewHtml}
-    <div class="hero-cards">${cardsHtml}</div>
-    <div class="action-row">
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn" id="btn-cancel-move" ${
-          !selectedHero || !selectedHero.hasMoved || selectedHero.hasActed || state.result ? 'disabled' : ''
-        }>取消移動</button>
-        <button class="btn" id="btn-wait-hero" ${
-          heroAllDone || state.result ? 'disabled' : ''
-        }>待機</button>
-        <button class="btn" id="btn-reset-turn" ${
-          state.phase !== 'PLAYER_TURN' || state.result ? 'disabled' : ''
-        }>重置本回合</button>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn btn-primary" id="btn-end-turn" ${
-          state.phase !== 'PLAYER_TURN' || state.result ? 'disabled' : ''
-        }>結束本回合</button>
-        <button class="btn" id="btn-restart">重新開局</button>
+    <div class="mobile-tabs mobile-only">
+      <button class="mobile-tab ${mobileTab === 'actions' ? 'active' : ''}" data-mobile-tab="actions">英雄／操作</button>
+      <button class="mobile-tab ${mobileTab === 'info' ? 'active' : ''}" data-mobile-tab="info">介紹／地形</button>
+      <button class="mobile-tab ${mobileTab === 'logs' ? 'active' : ''}" data-mobile-tab="logs">戰報</button>
+    </div>
+    <div class="hud-actions-section ${mobileTab === 'actions' ? 'm-show' : ''}">
+      <div class="hero-cards">${cardsHtml}</div>
+      <div class="action-row">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn" id="btn-cancel-move" ${
+            !selectedHero || !selectedHero.hasMoved || selectedHero.hasActed || state.result ? 'disabled' : ''
+          }>取消移動</button>
+          <button class="btn" id="btn-wait-hero" ${
+            heroAllDone || state.result ? 'disabled' : ''
+          }>待機</button>
+          <button class="btn" id="btn-reset-turn" ${
+            state.phase !== 'PLAYER_TURN' || state.result ? 'disabled' : ''
+          }>重置本回合</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-primary" id="btn-end-turn" ${
+            state.phase !== 'PLAYER_TURN' || state.result ? 'disabled' : ''
+          }>結束本回合</button>
+          <button class="btn" id="btn-restart">重新開局</button>
+        </div>
       </div>
     </div>
-    <div class="hud-bottom-grid">
-      <div class="unit-inspector">${inspectorHtml}</div>
-      <div class="hud-info-col">
-        <div class="terrain-box">${terrainHtml}</div>
-        <div class="log-box">
+    <div class="hud-bottom-grid ${mobileTab !== 'actions' ? 'm-show' : ''}" data-active-tab="${mobileTab}">
+      <div class="unit-inspector ${mobileTab === 'info' ? 'm-show' : ''}">${inspectorHtml}</div>
+      <div class="hud-info-col ${mobileTab === 'info' || mobileTab === 'logs' ? 'm-show' : ''}">
+        <div class="terrain-box ${mobileTab === 'info' ? 'm-show' : ''}">${terrainHtml}</div>
+        <div class="log-box ${mobileTab === 'logs' ? 'm-show' : ''}">
           ${logsHtml || '<div>點選棋盤單位或地形可檢視詳細資訊。</div>'}
         </div>
       </div>
     </div>
   `;
+
+  container.querySelectorAll('[data-mobile-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => handlers.onChangeMobileTab?.(btn.dataset.mobileTab));
+  });
 
   container.querySelectorAll('[data-select-hero]').forEach((btn) => {
     btn.addEventListener('click', () => handlers.onSelectHero(btn.dataset.selectHero));

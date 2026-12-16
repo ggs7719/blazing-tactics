@@ -1500,74 +1500,165 @@ body {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
 }
 
-/* 手機橫向緊湊自適應（高度 <= 520px） */
+.mobile-only {
+  display: none;
+}
+
+.mobile-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.hud-actions-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 手機橫向緊湊自適應（方案 A+C：極簡頂列＋分頁＋放大格內角色） */
 @media (max-height: 520px) {
+  .desktop-only {
+    display: none !important;
+  }
+  .mobile-only {
+    display: inline-flex !important;
+  }
   .app-shell {
-    padding: 4px 8px;
-    gap: 5px;
+    padding: 3px 6px;
+    gap: 4px;
   }
   .top-bar {
-    padding: 4px 8px;
+    padding: 3px 8px;
+    gap: 0;
+  }
+  .top-bar-row {
+    flex-wrap: nowrap;
   }
   .stage-title {
-    font-size: 0.85rem;
+    font-size: 0.78rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .mission-text {
     display: none;
   }
   .badge {
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     padding: 1px 6px;
   }
   .main-stage {
-    gap: 8px;
+    gap: 6px;
+  }
+  .board-wrap {
+    max-width: 58vw;
   }
   .side-column {
+    min-width: 220px;
     gap: 4px;
-  }
-  .roster-bar {
-    padding: 4px 6px;
-  }
-  .roster-chip {
-    min-height: 24px;
-    padding: 2px 5px;
-    font-size: 0.65rem;
   }
   .hud-panel {
-    padding: 5px 7px;
+    padding: 5px 6px;
+    gap: 5px;
+  }
+  .mobile-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr);
     gap: 4px;
+    flex: 0 0 auto;
+  }
+  .mobile-tab {
+    min-height: 26px;
+    border-radius: 5px;
+    border: 1px solid var(--panel-border);
+    background: #0f172a;
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mobile-tab.active {
+    background: #1d4ed8;
+    border-color: #60a5fa;
+    color: #fff;
+  }
+  .hud-actions-section {
+    display: none;
+    gap: 5px;
+  }
+  .hud-actions-section.m-show {
+    display: flex;
+  }
+  .hud-bottom-grid {
+    display: none;
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .hud-bottom-grid.m-show {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .unit-inspector,
+  .hud-info-col,
+  .terrain-box,
+  .log-box {
+    display: none;
+  }
+  .unit-inspector.m-show,
+  .hud-info-col.m-show,
+  .terrain-box.m-show,
+  .log-box.m-show {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .terrain-box.m-show {
+    flex: 0 0 auto;
   }
   .hero-card {
     padding: 4px 5px;
   }
   .hero-card-portrait,
   .hero-card-portrait-fallback {
-    width: 36px;
-    height: 36px;
+    width: 30px;
+    height: 30px;
   }
   .hero-card-name {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
   }
   .hero-card-meta {
-    font-size: 0.62rem;
+    font-size: 0.6rem;
   }
   .btn {
-    min-height: 30px;
-    padding: 3px 8px;
-    font-size: 0.72rem;
+    min-height: 28px;
+    padding: 3px 7px;
+    font-size: 0.7rem;
   }
   .preview-box {
     padding: 4px 6px;
     gap: 3px;
   }
   .preview-title {
-    font-size: 0.74rem;
+    font-size: 0.72rem;
   }
   .preview-details {
-    font-size: 0.68rem;
+    font-size: 0.66rem;
   }
-  .log-box {
-    font-size: 0.64rem;
+  /* 方案 C：手機版放大格內角色比例並縮小血條遮擋 */
+  .unit-sprite {
+    width: 94%;
+    height: 92%;
+    margin-bottom: 1px;
+  }
+  .unit-hp-pill {
+    height: 11px;
+    width: 80%;
+    bottom: 1px;
+  }
+  .unit-hp-pill .hp-num {
+    font-size: 0.62rem;
   }
   .unit-token {
     font-size: 0.66rem;

@@ -28,6 +28,7 @@ import {
   renderCombatCutin,
   renderHelpModal,
   renderHud,
+  renderMobileMenuModal,
   renderPhaseBanner,
   renderPreBattleModal,
   renderTopBar
@@ -44,6 +45,7 @@ app.innerHTML = `
   <div class="phase-banner-overlay" id="phase-banner"></div>
   <div class="prebattle-overlay" id="prebattle-overlay"></div>
   <div class="help-overlay" id="help-overlay"></div>
+  <div class="help-overlay" id="mobile-menu-overlay"></div>
   <div class="app-shell">
     <div class="top-bar" id="top-bar"></div>
     <div class="main-stage">
@@ -64,6 +66,7 @@ const cutinEl = document.getElementById('combat-cutin');
 const bannerEl = document.getElementById('phase-banner');
 const prebattleEl = document.getElementById('prebattle-overlay');
 const helpEl = document.getElementById('help-overlay');
+const mobileMenuEl = document.getElementById('mobile-menu-overlay');
 
 let rosterSelection = [...DEFAULT_HERO_IDS];
 const nextRandomSeed = () => Math.floor(Math.random() * 0xffffffff);
@@ -75,6 +78,8 @@ let inspectedTilePos = null;
 let isAnimating = false;
 let cutinEnabled = true;
 let helpOpen = false;
+let mobileMenuOpen = false;
+let mobileTab = 'actions';
 let prebattleOpen = true;
 const unitActions = {};
 
@@ -283,6 +288,32 @@ function renderAll() {
       if (isAnimating) return;
       prebattleOpen = true;
       renderAll();
+    },
+    onOpenMobileMenu: () => {
+      mobileMenuOpen = true;
+      renderAll();
+    }
+  });
+  renderMobileMenuModal(mobileMenuEl, mobileMenuOpen, {
+    cutinEnabled,
+    isFullscreen: isDocFullscreen(),
+    onClose: () => {
+      mobileMenuOpen = false;
+      renderAll();
+    },
+    onOpenRoster: () => {
+      if (isAnimating) return;
+      prebattleOpen = true;
+      renderAll();
+    },
+    onToggleFullscreen: toggleFullscreen,
+    onToggleCutin: () => {
+      cutinEnabled = !cutinEnabled;
+      renderAll();
+    },
+    onOpenHelp: () => {
+      helpOpen = true;
+      renderAll();
     }
   });
   renderHelpModal(helpEl, helpOpen, () => {
@@ -314,6 +345,11 @@ function renderAll() {
   renderHud(hudPanelEl, state, {
     inspectedUnitId,
     inspectedTilePos,
+    mobileTab,
+    onChangeMobileTab: (tab) => {
+      mobileTab = tab;
+      renderAll();
+    },
     onSelectHero: (heroId) => {
       if (isAnimating) return;
       inspectedUnitId = heroId;
