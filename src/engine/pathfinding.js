@@ -77,6 +77,61 @@ export function getReachableTiles(state, unit) {
 }
 
 /**
+ * 計算單位從目前位置移動到 targetPos 的最短可行路徑（不含起點、含終點）
+ */
+export function findShortestPath(state, unit, targetPos) {
+  const maxMove = unit.move;
+  const startKey = `${unit.x},${unit.y}`;
+  const targetKey = `${targetPos.x},${targetPos.y}`;
+  if (startKey === targetKey) return [];
+
+  const bestCost = new Map([[startKey, 0]]);
+  const parent = new Map();
+  const queue = [{ x: unit.x, y: unit.y, cost: 0 }];
+
+  while (queue.length > 0) {
+    queue.sort((a, b) => a.cost - b.cost);
+    const cur = queue.shift();
+    const curKey = `${cur.x},${cur.y}`;
+    if (cur.cost > (bestCost.get(curKey) ?? Infinity)) continue;
+    if (curKey === targetKey) break;
+
+    for (const dir of DIRECTIONS) {
+      const nx = cur.x + dir.dx;
+      const ny = cur.y + dir.dy;
+      const tile = getTile(state, nx, ny);
+      if (!tile) continue;
+
+      const info = TERRAIN_INFO[tile.terrain];
+      if (!info.passable) continue;
+
+      const nextOccupant = getUnitAt(state, nx, ny);
+      if (nextOccupant && nextOccupant.faction !== unit.faction) continue;
+
+      const nextCost = cur.cost + info.moveCost;
+      if (nextCost > maxMove) continue;
+
+      const nKey = `${nx},${ny}`;
+      if (nextCost < (bestCost.get(nKey) ?? Infinity)) {
+        bestCost.set(nKey, nextCost);
+        parent.set(nKey, { x: cur.x, y: cur.y, key: curKey });
+        queue.push({ x: nx, y: ny, cost: nextCost });
+      }
+    }
+  }
+
+  if (!parent.has(targetKey)) return [];
+
+  const path = [];
+  let cursor = { x: targetPos.x, y: targetPos.y, key: targetKey };
+  while (cursor.key !== startKey) {
+    path.unshift({ x: cursor.x, y: cursor.y });
+    cursor = parent.get(cursor.key);
+  }
+  return path;
+}
+
+/**
  * 檢查某位置是否在攻擊射程內
  */
 export function isWithinAttackRange(attackSpec, fromPos, targetPos) {

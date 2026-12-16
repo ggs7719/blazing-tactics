@@ -101,15 +101,16 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         el.appendChild(tIcon);
       }
 
-      // 2. 敵人意圖紅格＋傷害數字
+      // 2. 敵人意圖紅格＋來源編號＋傷害數字
       const intents = intentMap.get(key);
       if (intents && intents.length > 0) {
         el.classList.add('has-intent');
         const totalDmg = intents.reduce((s, item) => s + item.damage, 0);
-        const hitsStruct = intents.some((item) => item.hitsStructure);
+        const structHits = intents.filter((item) => item.hitsStructure).length;
+        const orderTags = intents.map((item) => `#${item.intentOrder}`).join('');
         const badge = document.createElement('span');
-        badge.className = `intent-badge ${hitsStruct ? 'intent-warn' : ''}`;
-        badge.textContent = hitsStruct ? '⚠護-1' : `⚔${totalDmg}`;
+        badge.className = `intent-badge ${structHits > 0 ? 'intent-warn' : ''}`;
+        badge.textContent = structHits > 0 ? `${orderTags} 護-${structHits}` : `${orderTags} ⚔${totalDmg}`;
         el.appendChild(badge);
       }
 

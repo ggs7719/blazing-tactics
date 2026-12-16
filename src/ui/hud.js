@@ -14,7 +14,7 @@ const PHASE_LABEL = {
 };
 
 export function renderTopBar(container, state, options = {}) {
-  const { activeEnemyName = null, cutinEnabled = true, onToggleCutin = null } = options;
+  const { activeEnemyName = null, cutinEnabled = true, onToggleCutin = null, onOpenHelp = null } = options;
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
     : PHASE_LABEL[state.phase] ?? state.phase;
@@ -29,6 +29,7 @@ export function renderTopBar(container, state, options = {}) {
         <button class="badge badge-btn" id="btn-toggle-cutin" title="切換面對面戰鬥畫面">
           戰鬥特寫：${cutinEnabled ? '開' : '關'}
         </button>
+        <button class="badge badge-btn badge-help" id="btn-open-help">戰鬥說明</button>
       </div>
     </div>
     <div class="mission-text">
@@ -38,6 +39,9 @@ export function renderTopBar(container, state, options = {}) {
 
   if (onToggleCutin) {
     container.querySelector('#btn-toggle-cutin')?.addEventListener('click', onToggleCutin);
+  }
+  if (onOpenHelp) {
+    container.querySelector('#btn-open-help')?.addEventListener('click', onOpenHelp);
   }
 }
 
@@ -246,4 +250,37 @@ export function renderCombatCutin(container, cutin, onSkip) {
   `;
 
   container.onclick = onSkip;
+}
+
+/**
+ * 戰鬥說明 Modal
+ */
+export function renderHelpModal(container, isOpen, onClose) {
+  if (!isOpen) {
+    container.innerHTML = '';
+    container.classList.remove('is-open');
+    return;
+  }
+
+  container.classList.add('is-open');
+  container.innerHTML = `
+    <div class="help-card" role="dialog" aria-label="戰鬥說明">
+      <div class="help-header">
+        <span class="help-title">《烈焰戰棋》戰鬥說明</span>
+        <button class="btn" id="btn-close-help">關閉</button>
+      </div>
+      <div class="help-body">
+        <p><b>1. 操作流程：</b>點選下方或棋盤上的<b>藍圈英雄</b> → 點擊<b>藍色格</b>移動（行動前可按「取消移動」退回原位）→ 點擊射程內<b>紅圈敵人</b>檢視攻擊預覽 → 確認執行。</p>
+        <p><b>2. 紅格意圖與推擠平移：</b>紅格代表敵人本回合鎖定的攻擊位置，格上標有 <code>#編號</code> 與傷害（如 <code>#1 ⚔2</code> 或 <code>#2 護-1</code>）。<b>推擠敵人會讓它的紅格跟著平移、方向不變</b>，把敵人推離聖火祭壇即可避免扣守護值！</p>
+        <p><b>3. 推擠撞擊：</b>被推擠撞到山地／城牆／祭壇／邊界會停下並受 <b>1 點撞擊傷</b>；撞到其他單位則雙方各受 <b>1 點撞擊傷</b>。</p>
+        <p><b>4. 武器三角與地形：</b>劍克斧、斧克槍、槍克劍（克制時傷害 <b>+1</b>、推擠 <b>+1</b>；被克制時傷害 <b>-1</b> 最低 1）；弓與魔法不參與。森林移動消耗 <b>2</b>，遠程攻擊受掩護 <b>-1</b>。</p>
+        <p><b>5. 勝負條件：</b>守住聖火祭壇 <b>4 回合</b>，或<b>提前殲滅場上全部敵人</b>即刻勝利（無須等第 3 回合增援）。守護值歸零或全隊倒下則失敗。</p>
+      </div>
+    </div>
+  `;
+
+  container.querySelector('#btn-close-help')?.addEventListener('click', onClose);
+  container.onclick = (e) => {
+    if (e.target === container) onClose();
+  };
 }
