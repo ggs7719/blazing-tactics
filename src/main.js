@@ -117,18 +117,8 @@ async function playTurn1Opening() {
   await showPhaseBanner({
     tone: 'player',
     title: `⚔ 戰鬥開始！${state.stage.name}`,
-    subtitle: '第 1 回合 — 敵軍將由初始隨機站位移動並鎖定意圖'
+    subtitle: '第 1 回合 — 我方先攻，請指揮英雄移動或攻擊'
   }, 1100);
-  if (state.initialMoveRecords?.length > 0) {
-    isAnimating = true;
-    try {
-      await animateEnemyMoves(state.initialMoveRecords);
-      turnStartSnapshot = structuredClone(state);
-      renderAll();
-    } finally {
-      isAnimating = false;
-    }
-  }
 }
 
 function restartBattle() {

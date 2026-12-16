@@ -172,11 +172,8 @@ describe('敵人意圖、推擠平移、移動消耗與勝負判定（規格書 
       expect(randomEnemies.length).toBeLessThanOrEqual(
         Math.max(1, Math.floor(st.enemies.length / 4))
       );
-      // 從 initialMoveRecords 還原該敵人的初始座標
       const r = randomEnemies[0];
-      const rec = st.initialMoveRecords.find((m) => m.enemyId === r.id);
-      const initPos = rec ? rec.from : { x: r.x, y: r.y };
-      seenPositions.add(`${initPos.x},${initPos.y}`);
+      seenPositions.add(`${r.x},${r.y}`);
     }
     expect(seenPositions.size).toBeGreaterThanOrEqual(2);
   });

@@ -143,7 +143,10 @@ export function createBattleState({
     logs: []
   };
 
-  state.initialMoveRecords = runEnemyIntentPhase(state);
+  // 第一回合由我方先行動：敵人留於初始（含隨機）站位，不於開局搶先移動
+  state.enemies.forEach((enemy, idx) => {
+    enemy.intentOrder = idx + 1;
+  });
   return state;
 }
 

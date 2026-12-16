@@ -18,7 +18,7 @@ const PHASE_LABEL = {
 
 export function renderTopBar(container, state, options = {}) {
   const { activeEnemyName = null, cutinEnabled = true, onToggleCutin = null, onOpenHelp = null } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.0.6 v06';
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.0.7 v07';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
