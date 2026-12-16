@@ -162,4 +162,22 @@ describe('敵人意圖、推擠平移、移動消耗與勝負判定（規格書 
     expect(lord.x).toBe(5);
     expect(lord.y).toBe(6);
   });
+
+  it('每場開場應至少有 1 隻且不超過 1/4 敵人隨機配置，且不同種子會產生不同初始座標', () => {
+    const seenPositions = new Set();
+    for (let s = 1; s <= 20; s++) {
+      const st = createBattleState({ stage: STAGE_1, seed: s * 997 });
+      const randomEnemies = st.enemies.filter((e) => e.isRandomSpawn);
+      expect(randomEnemies.length).toBeGreaterThanOrEqual(1);
+      expect(randomEnemies.length).toBeLessThanOrEqual(
+        Math.max(1, Math.floor(st.enemies.length / 4))
+      );
+      // 從 initialMoveRecords 還原該敵人的初始座標
+      const r = randomEnemies[0];
+      const rec = st.initialMoveRecords.find((m) => m.enemyId === r.id);
+      const initPos = rec ? rec.from : { x: r.x, y: r.y };
+      seenPositions.add(`${initPos.x},${initPos.y}`);
+    }
+    expect(seenPositions.size).toBeGreaterThanOrEqual(2);
+  });
 });

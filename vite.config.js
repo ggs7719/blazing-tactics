@@ -18,7 +18,7 @@ function getBuildSerial() {
 export default defineConfig({
   base: './',
   define: {
-    __APP_VERSION__: JSON.stringify(`iAc ${pkg.version} v05`),
+    __APP_VERSION__: JSON.stringify(`iAc ${pkg.version} v06`),
     __BUILD_SERIAL__: JSON.stringify(getBuildSerial())
   },
   build: {

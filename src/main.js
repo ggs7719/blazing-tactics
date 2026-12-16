@@ -113,16 +113,30 @@ function showCutin(cutinData, maxMs = 1150) {
   });
 }
 
+async function playTurn1Opening() {
+  await showPhaseBanner({
+    tone: 'player',
+    title: `⚔ 戰鬥開始！${state.stage.name}`,
+    subtitle: '第 1 回合 — 敵軍將由初始隨機站位移動並鎖定意圖'
+  }, 1100);
+  if (state.initialMoveRecords?.length > 0) {
+    isAnimating = true;
+    try {
+      await animateEnemyMoves(state.initialMoveRecords);
+      turnStartSnapshot = structuredClone(state);
+      renderAll();
+    } finally {
+      isAnimating = false;
+    }
+  }
+}
+
 function restartBattle() {
   if (isAnimating) return;
   state = createBattleState({ stage: STAGE_1, heroIds: rosterSelection, seed: nextRandomSeed() });
   turnStartSnapshot = structuredClone(state);
   renderAll();
-  showPhaseBanner({
-    tone: 'player',
-    title: `⚔ 戰鬥開始！${state.stage.name}`,
-    subtitle: '第 1 回合 — 玩家階段（紅格為敵人鎖定攻擊）'
-  });
+  playTurn1Opening();
 }
 
 function renderAll() {
@@ -500,8 +514,4 @@ renderAll();
 preloadAllAssets().then(() => {
   renderAll();
 });
-showPhaseBanner({
-  tone: 'player',
-  title: `⚔ 戰鬥開始！${state.stage.name}`,
-  subtitle: '第 1 回合 — 玩家階段（紅格為敵人鎖定攻擊）'
-}, 1200);
+playTurn1Opening();

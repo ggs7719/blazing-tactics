@@ -107,12 +107,18 @@ export function createBattleState({
     seq++;
   });
 
-  // 隨機候選格抽樣（規格書 10.2：同種子結果一致）
-  const pool = [...map.randomEnemyCandidates];
-  stage.randomEnemies.forEach((enemyType) => {
-    const pickIdx = Math.floor(rng() * pool.length);
-    const pos = pool.splice(pickIdx, 1)[0];
-    enemies.push(makeEnemyInstance(enemyType, pos, seq, seq));
+  // 隨機候選格抽樣（規格書 10.2：至少 1 隻隨機、最多不超過開場總敵數 1/4）
+  const totalInitial = stage.fixedEnemies.length + stage.randomEnemies.length;
+  const maxRandomCount = Math.max(1, Math.floor(totalInitial / 4));
+  const randomPool = [...map.randomEnemyCandidates];
+  const randomCount = Math.min(stage.randomEnemies.length, maxRandomCount, randomPool.length);
+
+  stage.randomEnemies.slice(0, randomCount).forEach((enemyType) => {
+    const pickIdx = Math.floor(rng() * randomPool.length);
+    const pos = randomPool.splice(pickIdx, 1)[0];
+    const unit = makeEnemyInstance(enemyType, pos, seq, seq);
+    unit.isRandomSpawn = true;
+    enemies.push(unit);
     seq++;
   });
 
@@ -128,6 +134,8 @@ export function createBattleState({
     enemies,
     nextEnemySeq: seq,
     pendingReinforcements: stage.reinforcements.map((r) => ({ ...r })),
+    lastTurnReinforcements: [],
+    initialMoveRecords: [],
     selectedHeroId: null,
     actionMode: 'move', // 'move' | 'attack'
     pendingPreview: null,
@@ -135,7 +143,7 @@ export function createBattleState({
     logs: []
   };
 
-  runEnemyIntentPhase(state);
+  state.initialMoveRecords = runEnemyIntentPhase(state);
   return state;
 }
 
