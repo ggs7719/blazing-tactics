@@ -24,7 +24,7 @@ export function renderTopBar(container, state, options = {}) {
     onOpenHelp = null,
     onOpenRoster = null
   } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.7 v08';
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.8 v09';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
@@ -360,7 +360,8 @@ export function renderCombatCutin(container, cutin, onSkip) {
 
   const atkIdle = getUnitSpriteFile(cutin.attacker.defId, 'idle');
   const atkSprite = getUnitSpriteFile(cutin.attacker.defId, cutin.isSweep ? 'sweep' : 'attack');
-  const defSprite = getUnitSpriteFile(cutin.defender.defId, 'hurt');
+  const defIdle = getUnitSpriteFile(cutin.defender.defId, 'idle');
+  const defHurt = getUnitSpriteFile(cutin.defender.defId, 'hurt');
   const atkPortrait = getPortraitFile(cutin.attacker.defId);
   const defPortrait = getPortraitFile(cutin.defender.defId);
 
@@ -401,20 +402,26 @@ export function renderCombatCutin(container, cutin, onSkip) {
           ${cutin.note ? `<div class="cutin-note">${cutin.note}</div>` : ''}
           <div class="cutin-skip">點擊任意處跳過</div>
         </div>
-        ${renderFighter(cutin.defender, defSprite, defPortrait, 'side-defender')}
+        ${renderFighter(cutin.defender, defIdle, defPortrait, 'side-defender')}
       </div>
     </div>
   `;
 
-  // 攻擊者由待機(idle)切換至攻擊(attack)，再回到待機(idle)
+  // 雙方先呈現待機(idle)，攻擊者前衝切換 attack，受擊者於命中瞬間切換 hurt
   const atkImg = container.querySelector('.side-attacker .cutin-sprite');
+  const defImg = container.querySelector('.side-defender .cutin-sprite');
   if (atkImg && isAssetAvailable(atkSprite) && isAssetAvailable(atkIdle)) {
     setTimeout(() => {
       if (container.classList.contains('is-open')) atkImg.src = getAssetUrl(atkSprite);
-    }, 150);
+    }, 140);
     setTimeout(() => {
       if (container.classList.contains('is-open')) atkImg.src = getAssetUrl(atkIdle);
-    }, 780);
+    }, 820);
+  }
+  if (defImg && isAssetAvailable(defHurt) && isAssetAvailable(defIdle)) {
+    setTimeout(() => {
+      if (container.classList.contains('is-open')) defImg.src = getAssetUrl(defHurt);
+    }, 290);
   }
 
   container.onclick = onSkip;

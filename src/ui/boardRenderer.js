@@ -93,8 +93,14 @@ export function renderBoard(container, state, onTileClick, options = {}) {
       el.dataset.x = String(x);
       el.dataset.y = String(y);
 
-      if (reachableSet.has(key)) el.classList.add('is-reachable');
-      if (attackRangeSet.has(key)) el.classList.add('is-attack-range');
+      const isReach = reachableSet.has(key);
+      const isAtkRange = attackRangeSet.has(key);
+      if (isReach && isAtkRange) {
+        el.classList.add('is-move-and-attack');
+      } else {
+        if (isReach) el.classList.add('is-reachable');
+        if (isAtkRange) el.classList.add('is-attack-range');
+      }
       if (attackableSet.has(key)) el.classList.add('is-attackable');
       if (selectedHero && selectedHero.x === x && selectedHero.y === y) {
         el.classList.add('is-selected');

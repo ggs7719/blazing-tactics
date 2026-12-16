@@ -247,11 +247,17 @@ function renderAll() {
         isSweep: false
       });
 
+      const preHp = defender.hp;
       const events = executeAttack(state, preview.attackerId, preview.targetPos);
       delete unitActions[attacker.id];
 
-      if (preview.pushSim?.moved && defender.alive) {
+      // 若有推擠位移，先以受擊前血量播放逐格位移，到位後再顯示傷害與倒下
+      if (preview.pushSim?.moved) {
+        const finalHp = defender.hp;
+        const finalAlive = defender.alive;
         const sim = preview.pushSim;
+        defender.alive = true;
+        defender.hp = preHp;
         defender.x = sim.from.x;
         defender.y = sim.from.y;
         renderAll();
@@ -264,6 +270,8 @@ function renderAll() {
         }
         defender.x = sim.to.x;
         defender.y = sim.to.y;
+        defender.hp = finalHp;
+        defender.alive = finalAlive;
       }
 
       delete unitActions[defender.id];
