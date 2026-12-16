@@ -1,5 +1,7 @@
 import { ALL_HERO_IDS, HERO_DEFS } from '../data/heroes.js';
+import { TERRAIN, TERRAIN_INFO } from '../data/maps.js';
 import { getEnemyLockedAttackTiles } from '../engine/enemyAi.js';
+import { getTile } from '../engine/pathfinding.js';
 import {
   getAssetUrl,
   getPortraitFile,
@@ -16,7 +18,7 @@ const PHASE_LABEL = {
 
 export function renderTopBar(container, state, options = {}) {
   const { activeEnemyName = null, cutinEnabled = true, onToggleCutin = null, onOpenHelp = null } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.0.4 v04';
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.0.5 v05';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
@@ -174,9 +176,10 @@ export function renderHud(container, state, handlers) {
     selectedHero;
 
   const inspectorHtml = renderInspectorContent(state, inspectedUnit);
+  const terrainHtml = renderTerrainInfo(state, handlers.inspectedTilePos);
 
   const logsHtml = state.logs
-    .slice(-5)
+    .slice(-4)
     .reverse()
     .map((line) => `<div>• ${line}</div>`)
     .join('');
@@ -208,8 +211,11 @@ export function renderHud(container, state, handlers) {
     </div>
     <div class="hud-bottom-grid">
       <div class="unit-inspector">${inspectorHtml}</div>
-      <div class="log-box">
-        ${logsHtml || '<div>點選任意角色可檢視介紹；藍圈＝我方、紅圈＝敵方。</div>'}
+      <div class="hud-info-col">
+        <div class="terrain-box">${terrainHtml}</div>
+        <div class="log-box">
+          ${logsHtml || '<div>點選棋盤單位或地形可檢視詳細資訊。</div>'}
+        </div>
       </div>
     </div>
   `;
@@ -232,7 +238,7 @@ function renderInspectorContent(state, unit) {
   }
 
   const isHero = unit.faction === 'hero';
-  const spriteFile = getUnitSpriteFile(unit.defId, 'idle');
+  const spriteFile = getUnitSpriteFile(unit.defId, 'walk');
   const imgHtml = isAssetAvailable(spriteFile)
     ? `<img class="inspector-full-sprite" src="${getAssetUrl(spriteFile)}" alt="${unit.name}" />`
     : `<div class="inspector-fallback" style="background:${unit.color}">${unit.shortLabel}</div>`;
@@ -273,6 +279,34 @@ function renderInspectorContent(state, unit) {
         </div>
         <div class="inspector-sub">${extraLine}</div>
       </div>
+    </div>
+  `;
+}
+
+function renderTerrainInfo(state, pos) {
+  let activeLine = '點擊棋盤格可檢視該格地形效果';
+  if (pos) {
+    const tile = getTile(state, pos.x, pos.y);
+    if (tile) {
+      const info = TERRAIN_INFO[tile.terrain];
+      const extras = [];
+      if (!info.passable) extras.push('不可進入（撞擊 1 傷）');
+      else extras.push(`移動消耗 ${info.moveCost}`);
+      if (info.rangedCover > 0) extras.push(`遠程掩護 -${info.rangedCover}`);
+      if (tile.terrain === TERRAIN.RIVER) extras.push('踏入滅火');
+      if (tile.terrain === TERRAIN.ALTAR || tile.terrain === TERRAIN.BUILDING) {
+        extras.push('受擊／鄰格燃燒守護 -1');
+      } else if (info.flammable) {
+        extras.push(`可燃(${info.burnTicks}回合)`);
+      }
+      activeLine = `<b>(${pos.x},${pos.y}) ${info.label}</b>：${extras.join('｜')}`;
+    }
+  }
+
+  return `
+    <div class="terrain-active">${activeLine}</div>
+    <div class="terrain-legend">
+      地形速查：平地 耗1｜森林 耗2・遠程-1｜河川 耗2・滅火｜山地／祭壇 不可入
     </div>
   `;
 }

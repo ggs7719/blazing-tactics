@@ -71,6 +71,7 @@ let state = createBattleState({ stage: STAGE_1, heroIds: rosterSelection, seed: 
 let turnStartSnapshot = structuredClone(state);
 let activeEnemyId = null;
 let inspectedUnitId = null;
+let inspectedTilePos = null;
 let isAnimating = false;
 let cutinEnabled = true;
 let helpOpen = false;
@@ -175,6 +176,7 @@ function renderAll() {
   });
   renderHud(hudPanelEl, state, {
     inspectedUnitId,
+    inspectedTilePos,
     onSelectHero: (heroId) => {
       if (isAnimating) return;
       inspectedUnitId = heroId;
@@ -445,6 +447,7 @@ async function runAnimatedEnemyTurn() {
 function handleTileClick(x, y) {
   if (isAnimating || state.phase !== 'PLAYER_TURN' || state.result) return;
 
+  inspectedTilePos = { x, y };
   const clickedUnit = getUnitAt(state, x, y);
   const selectedHero = state.heroes.find((h) => h.id === state.selectedHeroId && h.alive);
 
@@ -486,7 +489,11 @@ function handleTileClick(x, y) {
   const reachable = getReachableTiles(state, selectedHero);
   if (reachable.some((p) => p.x === x && p.y === y)) {
     runAnimatedHeroMove(selectedHero, { x, y });
+    return;
   }
+
+  // 點擊空地時更新地形資訊面板
+  renderAll();
 }
 
 renderAll();
