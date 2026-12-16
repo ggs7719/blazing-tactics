@@ -27,7 +27,7 @@ export function renderTopBar(container, state, options = {}) {
     onOpenRoster = null,
     onOpenMobileMenu = null
   } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.15 v16';
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.16 v17';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
@@ -35,18 +35,17 @@ export function renderTopBar(container, state, options = {}) {
 
   container.innerHTML = `
     <div class="top-bar-row">
-      <div class="stage-title">${state.stage.name} <span class="badge badge-version desktop-only">${appVersion} ${buildSerial}</span></div>
+      <div class="stage-title">${state.stage.name} <span class="badge badge-version">${appVersion} ${buildSerial}</span></div>
       <div class="badges">
         <span class="badge">第 ${state.turn}/${state.stage.turnLimit} 回合</span>
         <span class="badge badge-phase">${phaseText}</span>
-        <span class="badge badge-guardian">守護 ${state.guardian}/${state.guardianMax}</span>
-        <button class="badge badge-btn desktop-only" id="btn-open-roster">更換出戰</button>
-        <button class="badge badge-btn desktop-only" id="btn-fullscreen">${isFullscreen ? '退出全螢幕' : '全螢幕'}</button>
-        <button class="badge badge-btn desktop-only" id="btn-toggle-cutin" title="切換面對面戰鬥畫面">
+        <span class="badge badge-guardian">守護值 ${state.guardian}/${state.guardianMax}</span>
+        <button class="badge badge-btn" id="btn-open-roster">更換出戰</button>
+        <button class="badge badge-btn" id="btn-fullscreen">${isFullscreen ? '退出全螢幕' : '全螢幕'}</button>
+        <button class="badge badge-btn" id="btn-toggle-cutin" title="切換面對面戰鬥畫面">
           戰鬥特寫：${cutinEnabled ? '開' : '關'}
         </button>
-        <button class="badge badge-btn badge-help desktop-only" id="btn-open-help">戰鬥說明</button>
-        <button class="badge badge-btn mobile-only" id="btn-mobile-menu">≡ 選單</button>
+        <button class="badge badge-btn badge-help" id="btn-open-help">戰鬥說明</button>
       </div>
     </div>
     <div class="mission-text">
@@ -87,7 +86,7 @@ export function renderMobileMenuModal(container, isOpen, options = {}) {
     onToggleCutin,
     onOpenHelp
   } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.15 v16';
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.16 v17';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
 
   container.classList.add('is-open');
@@ -276,13 +275,11 @@ export function renderHud(container, state, handlers) {
     .join('');
 
   const heroAllDone = !selectedHero || (selectedHero.hasMoved && selectedHero.hasActed);
-  const mobileTab = handlers.mobileTab ?? 'actions';
-  const showDrawer = mobileTab === 'info' || mobileTab === 'logs';
 
   container.innerHTML = `
     ${bannerHtml}
     ${previewHtml}
-    <div class="hud-actions-section m-show">
+    <div class="hud-actions-section">
       <div class="hero-cards">${cardsHtml}</div>
       <div class="action-row">
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -303,20 +300,12 @@ export function renderHud(container, state, handlers) {
           <button class="btn" id="btn-restart">重新開局</button>
         </div>
       </div>
-      <div class="mobile-drawer-btns mobile-only">
-        <button class="mobile-tab ${mobileTab === 'info' ? 'active' : ''}" data-mobile-tab="${mobileTab === 'info' ? 'actions' : 'info'}">角色／地形</button>
-        <button class="mobile-tab ${mobileTab === 'logs' ? 'active' : ''}" data-mobile-tab="${mobileTab === 'logs' ? 'actions' : 'logs'}">戰報紀錄</button>
-      </div>
     </div>
-    <div class="hud-bottom-grid ${showDrawer ? 'm-drawer-open' : ''}" data-active-tab="${mobileTab}">
-      <div class="mobile-drawer-head mobile-only">
-        <span>${mobileTab === 'info' ? '角色與地形資訊' : '戰鬥紀錄'}</span>
-        <button class="btn" data-mobile-tab="actions">關閉</button>
-      </div>
-      <div class="unit-inspector ${mobileTab === 'info' ? 'm-show' : ''}">${inspectorHtml}</div>
-      <div class="hud-info-col ${mobileTab === 'info' || mobileTab === 'logs' ? 'm-show' : ''}">
-        <div class="terrain-box ${mobileTab === 'info' ? 'm-show' : ''}">${terrainHtml}</div>
-        <div class="log-box ${mobileTab === 'logs' ? 'm-show' : ''}">
+    <div class="hud-bottom-grid">
+      <div class="unit-inspector">${inspectorHtml}</div>
+      <div class="hud-info-col">
+        <div class="terrain-box">${terrainHtml}</div>
+        <div class="log-box">
           ${logsHtml || '<div>點選棋盤單位或地形可檢視詳細資訊。</div>'}
         </div>
       </div>
