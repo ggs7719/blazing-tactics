@@ -88,7 +88,7 @@ function makeEnemyInstance(enemyType, pos, seqId, intentOrder) {
 export function createBattleState({
   stage = STAGE_1,
   heroIds = DEFAULT_HERO_IDS,
-  seed = 20261216
+  seed = Math.floor(Math.random() * 0xffffffff)
 } = {}) {
   const rng = createSeededRng(seed);
   const map = parseMapGrid(stage.gridRows);

@@ -66,7 +66,9 @@ const bannerEl = document.getElementById('phase-banner');
 const helpEl = document.getElementById('help-overlay');
 
 let rosterSelection = [...DEFAULT_HERO_IDS];
-let state = createBattleState({ stage: STAGE_1, heroIds: rosterSelection, seed: 20261216 });
+const nextRandomSeed = () => Math.floor(Math.random() * 0xffffffff);
+let state = createBattleState({ stage: STAGE_1, heroIds: rosterSelection, seed: nextRandomSeed() });
+let turnStartSnapshot = structuredClone(state);
 let activeEnemyId = null;
 let isAnimating = false;
 let cutinEnabled = true;
@@ -111,7 +113,8 @@ function showCutin(cutinData, maxMs = 1150) {
 
 function restartBattle() {
   if (isAnimating) return;
-  state = createBattleState({ stage: STAGE_1, heroIds: rosterSelection, seed: 20261216 });
+  state = createBattleState({ stage: STAGE_1, heroIds: rosterSelection, seed: nextRandomSeed() });
+  turnStartSnapshot = structuredClone(state);
   renderAll();
   showPhaseBanner({
     tone: 'player',
@@ -185,6 +188,11 @@ function renderAll() {
       waitHero(state, state.selectedHeroId);
       renderAll();
     },
+    onResetTurn: () => {
+      if (isAnimating || state.phase !== 'PLAYER_TURN' || state.result) return;
+      state = structuredClone(turnStartSnapshot);
+      renderAll();
+    },
     onEndTurn: () => {
       if (isAnimating) return;
       runAnimatedEnemyTurn();
@@ -215,9 +223,26 @@ function renderAll() {
         isSweep: false
       });
 
-      // 2. 動畫結束後再正式結算傷害與推擠，並於棋盤播放扣血飄字
+      // 2. 動畫結束後再正式結算傷害與推擠，並逐步播放推擠位移與扣血飄字
       const events = executeAttack(state, preview.attackerId, preview.targetPos);
       delete unitActions[attacker.id];
+
+      if (preview.pushSim?.moved && defender.alive) {
+        const sim = preview.pushSim;
+        defender.x = sim.from.x;
+        defender.y = sim.from.y;
+        renderAll();
+        await sleep(100);
+        for (const step of sim.steps) {
+          defender.x = step.x;
+          defender.y = step.y;
+          renderAll();
+          await sleep(160);
+        }
+        defender.x = sim.to.x;
+        defender.y = sim.to.y;
+      }
+
       delete unitActions[defender.id];
       isAnimating = false;
       renderAll();
@@ -285,6 +310,10 @@ async function animateEnemyMoves(moveRecords) {
   for (const rec of moveRecords) {
     const enemy = state.enemies.find((e) => e.id === rec.enemyId);
     if (!enemy) continue;
+    activeEnemyId = enemy.id;
+    renderAll();
+    await sleep(180);
+
     const dx = rec.to.x - rec.from.x;
     const dy = rec.to.y - rec.from.y;
     const steps = [];
@@ -300,7 +329,7 @@ async function animateEnemyMoves(moveRecords) {
       enemy.y = steps[i].y;
       unitActions[enemy.id] = i % 2 === 0 ? 'walk' : 'idle';
       renderAll();
-      await sleep(110);
+      await sleep(210);
     }
     delete unitActions[enemy.id];
     const saved = savedLocked.get(enemy.id);
@@ -308,7 +337,9 @@ async function animateEnemyMoves(moveRecords) {
       enemy.lockedOffset = saved.lockedOffset;
       enemy.lockedDir = saved.lockedDir;
     }
+    activeEnemyId = null;
     renderAll();
+    await sleep(160);
   }
 }
 
@@ -394,6 +425,7 @@ async function runAnimatedEnemyTurn() {
     }
 
     await animateEnemyMoves(moveRecords);
+    turnStartSnapshot = structuredClone(state);
     renderAll();
     await showPhaseBanner({
       tone: 'player',

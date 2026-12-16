@@ -168,6 +168,9 @@ export function renderHud(container, state, handlers) {
         <button class="btn" id="btn-wait-hero" ${
           !selectedHero || selectedHero.hasActed || state.result ? 'disabled' : ''
         }>待機</button>
+        <button class="btn" id="btn-reset-turn" ${
+          state.phase !== 'PLAYER_TURN' || state.result ? 'disabled' : ''
+        }>重置本回合</button>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button class="btn btn-primary" id="btn-end-turn" ${
@@ -186,6 +189,7 @@ export function renderHud(container, state, handlers) {
   });
   container.querySelector('#btn-cancel-move')?.addEventListener('click', handlers.onCancelMove);
   container.querySelector('#btn-wait-hero')?.addEventListener('click', handlers.onWaitHero);
+  container.querySelector('#btn-reset-turn')?.addEventListener('click', handlers.onResetTurn);
   container.querySelector('#btn-end-turn')?.addEventListener('click', handlers.onEndTurn);
   container.querySelector('#btn-restart')?.addEventListener('click', handlers.onRestart);
   container.querySelector('#btn-confirm-attack')?.addEventListener('click', handlers.onConfirmAttack);

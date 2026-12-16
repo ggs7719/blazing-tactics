@@ -86,6 +86,7 @@ const PORTRAIT_FILE = {
 };
 
 const failedFiles = new Set();
+const processedUrls = new Map();
 
 export function markAssetFailed(filename) {
   failedFiles.add(filename);
@@ -96,7 +97,7 @@ export function isAssetAvailable(filename) {
 }
 
 export function getAssetUrl(filename) {
-  return `${BASE}${filename}`;
+  return processedUrls.get(filename) ?? `${BASE}${filename}`;
 }
 
 export function getTerrainAssetFile(terrain) {
@@ -117,6 +118,49 @@ export function getPortraitFile(defId) {
 }
 
 /**
+ * 清除魔道士法杖周圍殘留的亮白／淺藍去背光暈，讓畫面更自然
+ */
+function cleanMageHalo(img) {
+  try {
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    if (!w || !h) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      if (a === 0) continue;
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const lum = (r + g + b) / 3;
+      const sat = max === 0 ? 0 : (max - min) / max;
+
+      // 針對高亮度、低飽和度或半透明的淺白/淺藍邊緣進行柔化透明處理
+      if ((lum > 225 && sat < 0.22) || (a < 230 && lum > 195 && sat < 0.3)) {
+        d[i + 3] = 0;
+      } else if (lum > 200 && sat < 0.26) {
+        const fade = Math.max(0, 1 - (lum - 200) / 30);
+        d[i + 3] = Math.round(a * fade * 0.45);
+      }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+    return canvas.toDataURL('image/png');
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 開局預載全部 49 張 WebP，避免切換動作時閃圖；失敗不卡住遊戲
  */
 export function preloadAllAssets() {
@@ -124,12 +168,18 @@ export function preloadAllAssets() {
     (filename) =>
       new Promise((resolve) => {
         const img = new Image();
-        img.onload = () => resolve({ filename, ok: true });
+        img.onload = () => {
+          if (filename.startsWith('mage-')) {
+            const cleaned = cleanMageHalo(img);
+            if (cleaned) processedUrls.set(filename, cleaned);
+          }
+          resolve({ filename, ok: true });
+        };
         img.onerror = () => {
           failedFiles.add(filename);
           resolve({ filename, ok: false });
         };
-        img.src = getAssetUrl(filename);
+        img.src = `${BASE}${filename}`;
       })
   );
   return Promise.all(tasks);

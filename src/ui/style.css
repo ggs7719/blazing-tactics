@@ -495,6 +495,7 @@ body {
 }
 
 .tile.is-reachable::after,
+.tile.is-attack-range::after,
 .tile.is-attackable::after,
 .tile.has-intent::after,
 .tile.is-push-landing::after,
@@ -512,8 +513,15 @@ body {
   box-shadow: inset 0 0 0 2px #60a5fa;
 }
 
+/* 攻擊範圍（琥珀橘，與移動藍色明確區分） */
+.tile.is-attack-range::after {
+  background: rgba(245, 158, 11, 0.22);
+  box-shadow: inset 0 0 0 2px rgba(251, 191, 36, 0.85);
+}
+
 .tile.is-attackable::after {
-  box-shadow: inset 0 0 0 2.5px #facc15;
+  background: rgba(245, 158, 11, 0.38);
+  box-shadow: inset 0 0 0 2.5px #fde047;
 }
 
 .tile.is-selected {

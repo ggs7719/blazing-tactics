@@ -1,6 +1,11 @@
 import { TERRAIN } from '../data/maps.js';
 import { getAllEnemyIntentTiles } from '../engine/battleState.js';
-import { getAttackableTargets, getReachableTiles, getUnitAt } from '../engine/pathfinding.js';
+import {
+  getAttackableTargets,
+  getReachableTiles,
+  getUnitAt,
+  isWithinAttackRange
+} from '../engine/pathfinding.js';
 import {
   getAssetUrl,
   getTerrainAssetFile,
@@ -27,6 +32,7 @@ export function renderBoard(container, state, onTileClick, options = {}) {
 
   const selectedHero = state.heroes.find((h) => h.id === state.selectedHeroId && h.alive);
   const reachableSet = new Set();
+  const attackRangeSet = new Set();
   const attackableSet = new Set();
 
   if (selectedHero && state.phase === 'PLAYER_TURN' && !hideMovePreview) {
@@ -36,6 +42,13 @@ export function renderBoard(container, state, onTileClick, options = {}) {
       }
     }
     if (!selectedHero.hasActed) {
+      for (let ty = 1; ty <= state.map.height; ty++) {
+        for (let tx = 1; tx <= state.map.width; tx++) {
+          if (isWithinAttackRange(selectedHero.attack, selectedHero, { x: tx, y: ty })) {
+            attackRangeSet.add(`${tx},${ty}`);
+          }
+        }
+      }
       for (const t of getAttackableTargets(state, selectedHero)) {
         attackableSet.add(`${t.x},${t.y}`);
       }
@@ -76,6 +89,7 @@ export function renderBoard(container, state, onTileClick, options = {}) {
       el.dataset.y = String(y);
 
       if (reachableSet.has(key)) el.classList.add('is-reachable');
+      if (attackRangeSet.has(key)) el.classList.add('is-attack-range');
       if (attackableSet.has(key)) el.classList.add('is-attackable');
       if (selectedHero && selectedHero.x === x && selectedHero.y === y) {
         el.classList.add('is-selected');
