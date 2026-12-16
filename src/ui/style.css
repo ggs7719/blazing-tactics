@@ -1516,7 +1516,7 @@ body {
   gap: 8px;
 }
 
-/* 手機橫向緊湊自適應（方案 A+C：極簡頂列＋分頁＋放大格內角色） */
+/* 手機橫向緊湊自適應（方案 B：棋盤最大化＋精簡右側操控＋浮動資訊抽屜） */
 @media (max-height: 520px) {
   .desktop-only {
     display: none !important;
@@ -1525,18 +1525,18 @@ body {
     display: inline-flex !important;
   }
   .app-shell {
-    padding: 3px 6px;
-    gap: 4px;
+    padding: 2px 4px;
+    gap: 3px;
   }
   .top-bar {
-    padding: 3px 8px;
+    padding: 2px 6px;
     gap: 0;
   }
   .top-bar-row {
     flex-wrap: nowrap;
   }
   .stage-title {
-    font-size: 0.78rem;
+    font-size: 0.72rem;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -1544,61 +1544,116 @@ body {
     display: none;
   }
   .badge {
-    font-size: 0.68rem;
-    padding: 1px 6px;
+    font-size: 0.64rem;
+    padding: 1px 5px;
   }
   .main-stage {
-    gap: 6px;
+    gap: 5px;
   }
   .board-wrap {
-    max-width: 58vw;
+    height: 100%;
+    max-width: 66vw;
   }
   .side-column {
-    min-width: 220px;
+    min-width: 195px;
     gap: 4px;
   }
   .hud-panel {
-    padding: 5px 6px;
-    gap: 5px;
-  }
-  .mobile-tabs {
-    display: grid !important;
-    grid-template-columns: repeat(3, 1fr);
+    padding: 4px 5px;
     gap: 4px;
-    flex: 0 0 auto;
+    overflow-y: auto;
+  }
+  .hud-actions-section {
+    display: flex;
+    gap: 4px;
+  }
+  .hero-cards {
+    gap: 3px;
+  }
+  .hero-card {
+    padding: 3px 4px;
+  }
+  .hero-card-top {
+    gap: 4px;
+    margin-bottom: 1px;
+  }
+  .hero-card-portrait,
+  .hero-card-portrait-fallback {
+    width: 24px;
+    height: 24px;
+  }
+  .hero-card-name {
+    font-size: 0.64rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hero-card-meta {
+    font-size: 0.56rem;
+  }
+  .status-pill {
+    font-size: 0.56rem;
+    padding: 0 4px;
+    margin-top: 2px;
+  }
+  .action-row {
+    gap: 4px;
+  }
+  .btn {
+    min-height: 26px;
+    padding: 2px 6px;
+    font-size: 0.66rem;
+  }
+  .mobile-drawer-btns {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
   }
   .mobile-tab {
-    min-height: 26px;
+    min-height: 24px;
     border-radius: 5px;
     border: 1px solid var(--panel-border);
     background: #0f172a;
     color: var(--muted);
-    font-size: 0.7rem;
+    font-size: 0.66rem;
     font-weight: 700;
     cursor: pointer;
+    justify-content: center;
+    align-items: center;
   }
   .mobile-tab.active {
     background: #1d4ed8;
     border-color: #60a5fa;
     color: #fff;
   }
-  .hud-actions-section {
-    display: none;
-    gap: 5px;
-  }
-  .hud-actions-section.m-show {
-    display: flex;
-  }
+  /* 方案 B：介紹／地形／戰報改為浮動半透明抽屜，不壓縮棋盤 */
   .hud-bottom-grid {
     display: none;
-    grid-template-columns: 1fr;
-    gap: 4px;
   }
-  .hud-bottom-grid.m-show {
-    display: flex;
+  .hud-bottom-grid.m-drawer-open {
+    display: flex !important;
     flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
+    position: fixed;
+    top: 32px;
+    right: 6px;
+    bottom: 6px;
+    width: min(340px, 54vw);
+    z-index: 420;
+    background: rgba(15, 23, 42, 0.96);
+    border: 2px solid #f59e0b;
+    border-radius: 10px;
+    padding: 8px;
+    gap: 6px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85);
+  }
+  .mobile-drawer-head {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #fde68a;
+    flex: 0 0 auto;
   }
   .unit-inspector,
   .hud-info-col,
@@ -1617,34 +1672,15 @@ body {
   .terrain-box.m-show {
     flex: 0 0 auto;
   }
-  .hero-card {
-    padding: 4px 5px;
-  }
-  .hero-card-portrait,
-  .hero-card-portrait-fallback {
-    width: 30px;
-    height: 30px;
-  }
-  .hero-card-name {
-    font-size: 0.7rem;
-  }
-  .hero-card-meta {
-    font-size: 0.6rem;
-  }
-  .btn {
-    min-height: 28px;
-    padding: 3px 7px;
-    font-size: 0.7rem;
-  }
   .preview-box {
     padding: 4px 6px;
     gap: 3px;
   }
   .preview-title {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
   }
   .preview-details {
-    font-size: 0.66rem;
+    font-size: 0.64rem;
   }
   /* 方案 C：手機版放大格內角色比例並縮小血條遮擋 */
   .unit-sprite {

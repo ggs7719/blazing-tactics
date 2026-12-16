@@ -27,7 +27,7 @@ export function renderTopBar(container, state, options = {}) {
     onOpenRoster = null,
     onOpenMobileMenu = null
   } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.11 v12';
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.12 v13';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
@@ -87,7 +87,7 @@ export function renderMobileMenuModal(container, isOpen, options = {}) {
     onToggleCutin,
     onOpenHelp
   } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.11 v12';
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.12 v13';
   const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
 
   container.classList.add('is-open');
@@ -277,16 +277,12 @@ export function renderHud(container, state, handlers) {
 
   const heroAllDone = !selectedHero || (selectedHero.hasMoved && selectedHero.hasActed);
   const mobileTab = handlers.mobileTab ?? 'actions';
+  const showDrawer = mobileTab === 'info' || mobileTab === 'logs';
 
   container.innerHTML = `
     ${bannerHtml}
     ${previewHtml}
-    <div class="mobile-tabs mobile-only">
-      <button class="mobile-tab ${mobileTab === 'actions' ? 'active' : ''}" data-mobile-tab="actions">英雄／操作</button>
-      <button class="mobile-tab ${mobileTab === 'info' ? 'active' : ''}" data-mobile-tab="info">介紹／地形</button>
-      <button class="mobile-tab ${mobileTab === 'logs' ? 'active' : ''}" data-mobile-tab="logs">戰報</button>
-    </div>
-    <div class="hud-actions-section ${mobileTab === 'actions' ? 'm-show' : ''}">
+    <div class="hud-actions-section m-show">
       <div class="hero-cards">${cardsHtml}</div>
       <div class="action-row">
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -307,8 +303,16 @@ export function renderHud(container, state, handlers) {
           <button class="btn" id="btn-restart">重新開局</button>
         </div>
       </div>
+      <div class="mobile-drawer-btns mobile-only">
+        <button class="mobile-tab ${mobileTab === 'info' ? 'active' : ''}" data-mobile-tab="${mobileTab === 'info' ? 'actions' : 'info'}">角色／地形</button>
+        <button class="mobile-tab ${mobileTab === 'logs' ? 'active' : ''}" data-mobile-tab="${mobileTab === 'logs' ? 'actions' : 'logs'}">戰報紀錄</button>
+      </div>
     </div>
-    <div class="hud-bottom-grid ${mobileTab !== 'actions' ? 'm-show' : ''}" data-active-tab="${mobileTab}">
+    <div class="hud-bottom-grid ${showDrawer ? 'm-drawer-open' : ''}" data-active-tab="${mobileTab}">
+      <div class="mobile-drawer-head mobile-only">
+        <span>${mobileTab === 'info' ? '角色與地形資訊' : '戰鬥紀錄'}</span>
+        <button class="btn" data-mobile-tab="actions">關閉</button>
+      </div>
       <div class="unit-inspector ${mobileTab === 'info' ? 'm-show' : ''}">${inspectorHtml}</div>
       <div class="hud-info-col ${mobileTab === 'info' || mobileTab === 'logs' ? 'm-show' : ''}">
         <div class="terrain-box ${mobileTab === 'info' ? 'm-show' : ''}">${terrainHtml}</div>

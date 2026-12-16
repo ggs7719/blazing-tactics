@@ -614,7 +614,8 @@ function handleTileClick(x, y) {
     }
   }
 
-  // 點擊空地／地形時，清除角色介紹欄並更新地形資訊
+  // 點擊空地／地形時，取消英雄選取（移除移動與攻擊範圍色塊）、清除角色介紹欄並更新地形資訊
+  selectHero(state, null);
   inspectedUnitId = null;
   renderAll();
 }
