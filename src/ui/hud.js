@@ -1,4 +1,5 @@
 import { ALL_HERO_IDS, HERO_DEFS } from '../data/heroes.js';
+import { getLoadedVersion, initVersionFetch } from '../version.js';
 import { TERRAIN, TERRAIN_INFO } from '../data/maps.js';
 import { getEnemyLockedAttackTiles } from '../engine/enemyAi.js';
 import { getTile } from '../engine/pathfinding.js';
@@ -27,15 +28,15 @@ export function renderTopBar(container, state, options = {}) {
     onOpenRoster = null,
     onOpenMobileMenu = null
   } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.17 v18';
-  const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
+  initVersionFetch();
+  const appVersion = getLoadedVersion();
   const phaseText = activeEnemyName
     ? `敵人執行（${activeEnemyName} 行動中）`
     : PHASE_LABEL[state.phase] ?? state.phase;
 
   container.innerHTML = `
     <div class="top-bar-row">
-      <div class="stage-title">${state.stage.name} <span class="badge badge-version">${appVersion} ${buildSerial}</span></div>
+      <div class="stage-title">${state.stage.name} <span class="badge badge-version" data-version-slot="1" style="${appVersion ? '' : 'display:none;'}">${appVersion || ''}</span></div>
       <div class="badges">
         <span class="badge">第 ${state.turn}/${state.stage.turnLimit} 回合</span>
         <span class="badge badge-phase">${phaseText}</span>
@@ -86,14 +87,14 @@ export function renderMobileMenuModal(container, isOpen, options = {}) {
     onToggleCutin,
     onOpenHelp
   } = options;
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'iAc 0.1.17 v18';
-  const buildSerial = typeof __BUILD_SERIAL__ !== 'undefined' ? __BUILD_SERIAL__ : '';
+  initVersionFetch();
+  const appVersion = getLoadedVersion();
 
   container.classList.add('is-open');
   container.innerHTML = `
     <div class="help-card" role="dialog" aria-label="遊戲選單">
       <div class="help-header">
-        <span class="help-title">遊戲選單（${appVersion} ${buildSerial}）</span>
+        <span class="help-title">遊戲選單<span data-version-slot="1" data-version-prefix="（" data-version-suffix="）" style="${appVersion ? '' : 'display:none;'}">${appVersion ? `（${appVersion}）` : ''}</span></span>
         <button class="btn" id="btn-close-mobile-menu">關閉</button>
       </div>
       <div class="mobile-menu-grid">
