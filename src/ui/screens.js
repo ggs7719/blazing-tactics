@@ -13,7 +13,7 @@ import { renderBoard } from './boardRenderer.js';
 /**
  * 畫面 1：大廳（永久升級、繼續上一輪、設定、清除進度，規格書 8.3 / 9.2 / 10.3）
  */
-export function renderLobbyScreen(container, { lobby, hasSavedRun, settings, corruptedNotice, versionText, handlers }) {
+export function renderLobbyScreen(container, { lobby, hasSavedRun, settings, corruptedNotice, versionText, isFullscreen, handlers }) {
   const upgradeCards = LOBBY_UPGRADES.map((u) => {
     const level = lobby.permanentUpgrades[u.id] ?? 0;
     const cost = getLobbyUpgradeCost(u.id, level);
@@ -46,12 +46,19 @@ export function renderLobbyScreen(container, { lobby, hasSavedRun, settings, cor
   container.innerHTML = `
     <div class="screen-center-shell">
       <div class="lobby-card">
-        <div class="lobby-header">
-          <div>
-            <h1 class="lobby-title">🔥 烈焰戰棋</h1>
-            <div class="lobby-sub">8×8 策略戰棋 × 火焰蔓延解謎｜試玩版 5 關一輪</div>
+        <div class="lobby-hero-banner">
+          <img class="lobby-banner-img" src="./assets/lobby_banner.webp" alt="烈焰戰棋視覺主圖" />
+          <div class="lobby-banner-scrim"></div>
+          <div class="lobby-banner-overlay">
+            <div>
+              <h1 class="lobby-title">🔥 烈焰戰棋</h1>
+              <div class="lobby-sub">8×8 策略戰棋 × 火焰蔓延解謎｜試玩版 5 關一輪</div>
+            </div>
+            <div class="lobby-banner-badges">
+              <span class="badge badge-version" data-version-slot ${versionText ? '' : 'style="display:none"'}>${versionText || ''}</span>
+              <button class="badge badge-btn" id="btn-lobby-fullscreen">${isFullscreen ? '退出全螢幕' : '⛶ 全螢幕'}</button>
+            </div>
           </div>
-          <span class="badge badge-version" data-version-slot ${versionText ? '' : 'style="display:none"'}>${versionText || ''}</span>
         </div>
 
         ${corruptedNotice ? `<div class="outcome-banner outcome-defeat">上一輪存檔格式不符已清除，大廳進度已完整保留。</div>` : ''}
@@ -84,6 +91,7 @@ export function renderLobbyScreen(container, { lobby, hasSavedRun, settings, cor
 
   container.querySelector('#btn-new-run')?.addEventListener('click', handlers.onNewRun);
   container.querySelector('#btn-continue-run')?.addEventListener('click', handlers.onContinueRun);
+  container.querySelector('#btn-lobby-fullscreen')?.addEventListener('click', handlers.onToggleFullscreen);
   container.querySelectorAll('[data-buy-upg]').forEach((btn) => {
     btn.addEventListener('click', () => handlers.onBuyUpgrade(btn.dataset.buyUpg));
   });

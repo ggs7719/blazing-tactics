@@ -795,7 +795,9 @@ function renderApp() {
       settings,
       corruptedNotice,
       versionText: getLoadedVersion(),
+      isFullscreen: isDocFullscreen(),
       handlers: {
+        onToggleFullscreen: toggleFullscreen,
         onNewRun: () => {
           corruptedNotice = false;
           screen = 'HERO_SELECT';
