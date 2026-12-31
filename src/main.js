@@ -342,6 +342,7 @@ async function confirmPendingAttack() {
       tone: state.result.status,
       title: state.result.status === 'victory' ? '🏆 關卡勝利！' : '💀 戰鬥失敗',
       subtitle: state.result.reason,
+      isFinalStage: Boolean(state.stage?.hasBoss),
       showRestart: true
     }, 0);
   }
@@ -556,6 +557,7 @@ async function runAnimatedEnemyTurn() {
         tone: state.result.status,
         title: state.result.status === 'victory' ? '🏆 關卡勝利！' : '💀 戰鬥失敗',
         subtitle: state.result.reason,
+        isFinalStage: Boolean(state.stage?.hasBoss),
         showRestart: true
       }, 0);
       return;
@@ -590,7 +592,17 @@ async function runAnimatedEnemyTurn() {
 }
 
 function handleTileClick(x, y) {
-  if (isAnimating || state.phase !== 'PLAYER_TURN' || state.result) return;
+  if (isAnimating) return;
+  if (state.result) {
+    inspectedTilePos = { x, y };
+    const clickedUnit = getUnitAt(state, x, y);
+    if (clickedUnit) {
+      inspectedUnitId = clickedUnit.id;
+    }
+    renderBattleView();
+    return;
+  }
+  if (state.phase !== 'PLAYER_TURN') return;
 
   inspectedTilePos = { x, y };
   const clickedUnit = getUnitAt(state, x, y);
@@ -757,6 +769,10 @@ function renderBattleView() {
       if (isAnimating) return;
       state.pendingPreview = null;
       renderBattleView();
+    },
+    onProceedResult: () => {
+      if (isAnimating || !state.result) return;
+      handleBattleResultTransition();
     }
   });
 }

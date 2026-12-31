@@ -169,7 +169,18 @@ export function renderHud(container, state, handlers) {
   let bannerHtml = '';
   if (state.result) {
     const cls = state.result.status === 'victory' ? 'outcome-victory' : 'outcome-defeat';
-    bannerHtml = `<div class="outcome-banner ${cls}">${state.result.reason}</div>`;
+    const proceedText =
+      state.result.status === 'victory'
+        ? state.stage?.hasBoss
+          ? '查看戰役結算'
+          : '前往強化／下一關'
+        : '查看戰役結算';
+    bannerHtml = `
+      <div class="outcome-banner ${cls}">
+        <span>${state.result.reason}</span>
+        <button class="btn btn-primary" id="btn-proceed-result">${proceedText}</button>
+      </div>
+    `;
   }
 
   let previewHtml = '';
@@ -340,6 +351,15 @@ export function renderHud(container, state, handlers) {
           }>結束本回合</button>
         </div>
       </div>
+      ${
+        selectedHero?.skill && !state.result
+          ? `<div class="skill-hint-bar ${state.actionMode === 'skill' ? 'is-active' : ''}">
+              <b>⚡ ${selectedHero.skill.name}</b>（CD ${selectedHero.skill.cooldown}${
+                selectedHero.skillCooldown > 0 ? `・冷卻剩 ${selectedHero.skillCooldown} 回合` : '・可施放'
+              }）：${selectedHero.skill.description}
+            </div>`
+          : ''
+      }
     </div>
     <div class="hud-bottom-grid">
       <div class="unit-inspector">${inspectorHtml}</div>
@@ -367,6 +387,7 @@ export function renderHud(container, state, handlers) {
   container.querySelector('#btn-restart')?.addEventListener('click', handlers.onRestart);
   container.querySelector('#btn-confirm-attack')?.addEventListener('click', handlers.onConfirmAttack);
   container.querySelector('#btn-cancel-preview')?.addEventListener('click', handlers.onCancelPreview);
+  container.querySelector('#btn-proceed-result')?.addEventListener('click', handlers.onProceedResult);
 }
 
 function renderInspectorContent(state, unit) {
@@ -399,6 +420,17 @@ function renderInspectorContent(state, unit) {
   }
 
   const pushText = unit.attack.push > 0 ? `推擠 ${unit.attack.push} 格` : '無推擠';
+  const skillLine = isHero && unit.skill
+    ? `<div class="inspector-skill">
+        <b>技能「${unit.skill.name}」</b>（CD ${unit.skill.cooldown}${
+          unit.skillCooldown > 0 ? `・冷卻剩 ${unit.skillCooldown}` : '・就緒'
+        }）：${unit.skill.description}
+      </div>`
+    : unit.sweepAttack
+    ? `<div class="inspector-skill">
+        <b>特殊技「${unit.sweepAttack.name}」</b>：每第 3 回合鎖定身前 3 格（傷 ${unit.sweepAttack.damage}、點燃）
+      </div>`
+    : '';
   const factionBadge = isHero
     ? `<span class="inspector-tag tag-hero">我方</span>`
     : `<span class="inspector-tag tag-enemy">敵方 #${unit.intentOrder}</span>`;
@@ -414,6 +446,7 @@ function renderInspectorContent(state, unit) {
         <div class="inspector-detail">
           <b>${unit.attack.name}</b>：射程 ${unit.attack.minRange}-${unit.attack.maxRange}${unit.attack.lineOnly ? '（直線）' : ''}、傷 ${unit.attack.damage}、${pushText}
         </div>
+        ${skillLine}
         <div class="inspector-sub">${extraLine}</div>
       </div>
     </div>
@@ -539,9 +572,16 @@ export function renderPhaseBanner(container, banner, onDismiss, onRestart) {
   }
 
   container.classList.add('is-open');
+  const proceedLabel =
+    banner.proceedLabel ??
+    (banner.tone === 'victory'
+      ? banner.isFinalStage
+        ? '查看戰役結算'
+        : '領取強化・前往下一關'
+      : '查看戰役結算');
   const actionsHtml = banner.showRestart
     ? `<div class="phase-banner-actions">
-        <button class="btn btn-primary" id="btn-banner-restart">再戰一場</button>
+        <button class="btn btn-primary" id="btn-banner-restart">${proceedLabel}</button>
         <button class="btn" id="btn-banner-close">檢視棋盤</button>
       </div>`
     : `<div class="cutin-skip">點擊任意處繼續</div>`;

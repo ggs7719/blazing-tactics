@@ -114,6 +114,7 @@ export function renderHeroSelectScreen(container, selectedHeroIds, permanentUpgr
         <div class="prebattle-stats">HP ${def.maxHp + hpBonus}｜移動 ${def.move}</div>
         <div class="prebattle-skill">普攻：${def.attack.name}（${def.attack.minRange}-${def.attack.maxRange}格，傷${def.attack.damage}）</div>
         <div class="prebattle-skill">技能：${def.skill.name}（CD ${def.skill.cooldown}）</div>
+        <div class="prebattle-skill-desc">${def.skill.description}</div>
       </button>
     `;
   }).join('');
