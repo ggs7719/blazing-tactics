@@ -29,6 +29,7 @@ import {
   saveLobbyProgress,
   saveRunProgress
 } from '../src/save/storage.js';
+import { renderHud } from '../src/ui/hud.js';
 
 function createMemoryStorage() {
   const store = new Map();
@@ -333,5 +334,29 @@ describe('一輪流程、升級與存檔（規格書第 2、8、10.3 章）', ()
     }
     expect(guardianTrace).toEqual([7, 6, 5, 4, 2]);
     expect(run.clearedStages).toBe(5);
+  });
+
+  it('第 2 回合敵人鎖定意圖後，renderHud 檢視敵人與攻擊預覽不應拋出錯誤', () => {
+    const state = makeCleanStage1State();
+    runEnemyIntentPhase(state); // 進入第 2 回合意圖並切回 PLAYER_TURN
+    const lord = state.heroes.find((h) => h.defId === 'lord');
+    const enemy = state.enemies.find((e) => e.alive);
+    lord.x = enemy.x;
+    lord.y = enemy.y < 8 ? enemy.y + 1 : enemy.y - 1;
+    previewAttack(state, lord.id, { x: enemy.x, y: enemy.y }, false);
+
+    const mockContainer = {
+      innerHTML: '',
+      querySelector: () => null,
+      querySelectorAll: () => []
+    };
+
+    expect(() =>
+      renderHud(mockContainer, state, {
+        inspectedUnitId: enemy.id,
+        inspectedTilePos: { x: enemy.x, y: enemy.y }
+      })
+    ).not.toThrow();
+    expect(mockContainer.innerHTML).toContain('確認執行攻擊');
   });
 });

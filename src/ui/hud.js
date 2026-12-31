@@ -2,7 +2,7 @@ import { ALL_HERO_IDS, HERO_DEFS } from '../data/heroes.js';
 import { getLoadedVersion, initVersionFetch } from '../version.js';
 import { TERRAIN, TERRAIN_INFO } from '../data/maps.js';
 import { getEnemyLockedAttackTiles } from '../engine/enemyAi.js';
-import { getTile } from '../engine/pathfinding.js';
+import { getTile, getUnitAt } from '../engine/pathfinding.js';
 import {
   getAssetUrl,
   getPortraitFile,
@@ -239,11 +239,15 @@ export function renderHud(container, state, handlers) {
               preview.pushSim.ignited ? '｜🔥 處於燃燒格（獲燃燒 2 回合）' : ''
             }`
         : preview.ignites
-        ? '🔥 點燃目標格（燃燒 2 回合）'
+        ? preview.igniteTicks > 0
+          ? `🔥 點燃${preview.targetTileLabel}（${preview.igniteTicks} 回合）並使目標獲燃燒狀態 2 回合`
+          : `🔥 使目標獲燃燒狀態 2 回合（${preview.targetTileLabel}不可燃）`
         : '無推擠';
       const igniteNote =
         preview.ignites && preview.pushDistance > 0 && !preview.lethalByAttack
-          ? '｜🔥 點燃目標格（2 回合）'
+          ? preview.igniteTicks > 0
+            ? `｜🔥 點燃${preview.targetTileLabel}（${preview.igniteTicks} 回合）`
+            : '｜🔥 目標獲燃燒狀態 2 回合'
           : '';
       const newRedText =
         preview.newEnemyIntentTiles.length > 0

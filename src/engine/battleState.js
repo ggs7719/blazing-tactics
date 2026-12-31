@@ -556,6 +556,8 @@ export function previewAttack(state, attackerId, targetPos, useSkill = false) {
     triangle: numbers.triangle,
     forestCoverMod: numbers.forestCoverMod,
     ignites: Boolean(attacker.attack.ignites),
+    igniteTicks: TERRAIN_INFO[targetTile.terrain]?.flammable ? TERRAIN_INFO[targetTile.terrain].burnTicks : 0,
+    targetTileLabel: TERRAIN_INFO[targetTile.terrain]?.label ?? '地面',
     pushDistance: numbers.pushDistance,
     pushDir,
     pushSim,
@@ -845,6 +847,7 @@ export function executeAttack(state, attackerId, targetPos, useSkill = false) {
     if (preview.ignites) {
       if (igniteTile(state, targetPos.x, targetPos.y)) {
         events.push({ type: 'ignite', x: targetPos.x, y: targetPos.y });
+        state.logs.push(`${attacker.name} 點燃了 (${targetPos.x},${targetPos.y})（持續 ${preview.igniteTicks} 回合）`);
       }
       if (target.alive) {
         target.burningTicks = 2;

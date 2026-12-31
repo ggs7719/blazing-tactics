@@ -238,7 +238,8 @@ export function renderUpgradeChoiceScreen(container, run, handlers) {
   container.innerHTML = `
     <div class="screen-center-shell">
       <div class="prebattle-card">
-        <div class="prebattle-title">✨ 過關強化三選一（已完成第 ${run.stageIndex + 1} 關｜守護值 ${run.guardian}）</div>
+        <div class="prebattle-title">✨ 過關強化三選一（已完成第 ${run.stageIndex + 1} 關｜守護值 ${run.guardian}/${run.guardianInitial}）</div>
+        <div class="hero-select-notice">過關修復：英雄回復生命，且守護值已自動回復 +1（不超過上限 ${run.guardianInitial}）</div>
         <div class="upgrade-grid">${choicesHtml}</div>
         <div class="prebattle-actions">
           ${canReroll ? `<button class="btn btn-accent" id="btn-reroll-upg">重抽強化選項（每輪限 1 次）</button>` : ''}
