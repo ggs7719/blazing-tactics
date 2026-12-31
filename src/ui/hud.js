@@ -14,6 +14,7 @@ const PHASE_LABEL = {
   ENEMY_INTENT: '敵人意圖階段',
   PLAYER_TURN: '玩家階段',
   ENEMY_EXECUTE: '敵人執行階段',
+  FIRE_RESOLVE: '火焰結算階段',
   BATTLE_OVER: '戰鬥結束'
 };
 
@@ -22,11 +23,11 @@ export function renderTopBar(container, state, options = {}) {
     activeEnemyName = null,
     cutinEnabled = true,
     isFullscreen = false,
+    guardianHit = false,
     onToggleCutin = null,
     onToggleFullscreen = null,
     onOpenHelp = null,
-    onOpenRoster = null,
-    onOpenMobileMenu = null
+    onRetreat = null
   } = options;
   initVersionFetch();
   const appVersion = getLoadedVersion();
@@ -40,17 +41,17 @@ export function renderTopBar(container, state, options = {}) {
       <div class="badges">
         <span class="badge">第 ${state.turn}/${state.stage.turnLimit} 回合</span>
         <span class="badge badge-phase">${phaseText}</span>
-        <span class="badge badge-guardian">守護值 ${state.guardian}/${state.guardianMax}</span>
-        <button class="badge badge-btn" id="btn-open-roster">更換出戰</button>
+        <span class="badge badge-guardian ${guardianHit ? 'guardian-hit' : ''}">守護值 ${state.guardian}/${state.guardianMax}</span>
         <button class="badge badge-btn" id="btn-fullscreen">${isFullscreen ? '退出全螢幕' : '全螢幕'}</button>
         <button class="badge badge-btn" id="btn-toggle-cutin" title="切換面對面戰鬥畫面">
           戰鬥特寫：${cutinEnabled ? '開' : '關'}
         </button>
         <button class="badge badge-btn badge-help" id="btn-open-help">戰鬥說明</button>
+        <button class="badge badge-btn" id="btn-retreat-battle">撤退</button>
       </div>
     </div>
     <div class="mission-text">
-      任務：${state.stage.missionText}（註：場上現存敵人全部擊倒即立刻勝利，無須等待第 3 回合增援。）
+      任務：${state.stage.missionText}
     </div>
   `;
 
@@ -63,11 +64,8 @@ export function renderTopBar(container, state, options = {}) {
   if (onOpenHelp) {
     container.querySelector('#btn-open-help')?.addEventListener('click', onOpenHelp);
   }
-  if (onOpenRoster) {
-    container.querySelector('#btn-open-roster')?.addEventListener('click', onOpenRoster);
-  }
-  if (onOpenMobileMenu) {
-    container.querySelector('#btn-mobile-menu')?.addEventListener('click', onOpenMobileMenu);
+  if (onRetreat) {
+    container.querySelector('#btn-retreat-battle')?.addEventListener('click', onRetreat);
   }
 }
 
@@ -177,47 +175,77 @@ export function renderHud(container, state, handlers) {
   let previewHtml = '';
   if (preview) {
     const attacker = state.heroes.find((h) => h.id === preview.attackerId);
-    const target = state.enemies.find((e) => e.id === preview.targetId);
-    const triText =
-      preview.triangle.advantage === 'advantage'
-        ? '武器克制 +1 傷 / +1 推擠'
-        : preview.triangle.advantage === 'disadvantage'
-        ? '被克制 -1 傷'
-        : '無武器克制';
-    const coverText = preview.forestCoverMod < 0 ? '｜森林掩護 -1 傷' : '';
-    const pushText =
-      preview.pushDistance > 0 && preview.pushSim
-        ? `推擠 ${preview.pushDir.label} ${preview.pushDistance} 格 → 落點 (${preview.pushSim.to.x},${preview.pushSim.to.y})${
-            preview.pushSim.collision ? '（撞擊 +1 傷）' : ''
-          }`
-        : '無推擠';
-    const newRedText =
-      preview.newEnemyIntentTiles.length > 0
-        ? `｜推擠後新紅格：(${preview.newEnemyIntentTiles[0].x},${preview.newEnemyIntentTiles[0].y})`
-        : preview.targetWillDie
-        ? '｜目標將被擊倒，意圖移除'
-        : '';
+    const target = preview.targetId ? state.enemies.find((e) => e.id === preview.targetId) : null;
+    const allyTarget = preview.skillId === 'swap' ? state.heroes.find((h) => h.id === preview.targetId) : null;
 
-    const targetColDmg = preview.pushSim
-      ? preview.pushSim.collisionDamages
-          .filter((d) => d.unitId === preview.targetId)
-          .reduce((s, d) => s + d.amount, 0)
-      : 0;
-    const lethalText = preview.targetWillDie ? ' <span class="lethal-badge">💀 可擊殺目標</span>' : '';
+    if (preview.isSkill) {
+      const skillTitle = target
+        ? `技能預覽：${attacker.name}「${preview.skillName}」→ ${target.name}`
+        : allyTarget
+        ? `技能預覽：${attacker.name}「${preview.skillName}」⇄ ${allyTarget.name}`
+        : `技能預覽：${attacker.name}「${preview.skillName}」→ (${preview.targetPos.x},${preview.targetPos.y})`;
+      const extraInfo = preview.skillId === 'swap'
+        ? '與指定友軍交換位置（不造成傷害）'
+        : preview.skillId === 'blast'
+        ? `中心格點燃；範圍內 ${preview.affectedEnemies?.length ?? 0} 名敵人受 ${preview.damage} 傷並被推開 1 格`
+        : preview.skillId === 'water_arrow'
+        ? `熄滅目標格火焰並解除燃燒${target ? `；對目標造成 ${preview.damage} 傷並推擠 ${preview.pushDistance} 格` : ''}`
+        : `造成 ${preview.damage} 傷並拉近 1 格`;
 
-    previewHtml = `
-      <div class="preview-box">
-        <div class="preview-title">攻擊預覽：${attacker.name}「${attacker.attack.name}」→ ${target.name}${lethalText}</div>
-        <div class="preview-details">
-          攻擊傷害：<b>${preview.damage}</b>（${triText}${coverText}）｜撞擊傷害：<b>${targetColDmg}</b><br/>
-          ${pushText}${newRedText}
+      previewHtml = `
+        <div class="preview-box">
+          <div class="preview-title">${skillTitle}</div>
+          <div class="preview-details">${extraInfo}</div>
+          <div class="action-row">
+            <button class="btn btn-danger" id="btn-confirm-attack">確認施放技能</button>
+            <button class="btn" id="btn-cancel-preview">取消預覽</button>
+          </div>
         </div>
-        <div class="action-row">
-          <button class="btn btn-danger" id="btn-confirm-attack">確認執行攻擊</button>
-          <button class="btn" id="btn-cancel-preview">取消預覽</button>
+      `;
+    } else {
+      const triText =
+        preview.triangle.advantage === 'advantage'
+          ? '武器克制 +1 傷 / +1 推擠'
+          : preview.triangle.advantage === 'disadvantage'
+          ? '被克制 -1 傷'
+          : '無武器克制';
+      const coverText = preview.forestCoverMod < 0 ? '｜森林掩護 -1 傷' : '';
+      const pushText =
+        preview.pushDistance > 0 && preview.pushSim
+          ? `推擠 ${preview.pushDir.label} ${preview.pushDistance} 格 → 落點 (${preview.pushSim.to.x},${preview.pushSim.to.y})${
+              preview.pushSim.collision ? '（撞擊 +1 傷）' : ''
+            }`
+          : preview.ignites
+          ? '點燃目標格（目標獲得燃燒狀態）'
+          : '無推擠';
+      const newRedText =
+        preview.newEnemyIntentTiles.length > 0
+          ? `｜推擠後新紅格：(${preview.newEnemyIntentTiles[0].x},${preview.newEnemyIntentTiles[0].y})`
+          : preview.targetWillDie
+          ? '｜目標將被擊倒，意圖移除'
+          : '';
+
+      const targetColDmg = preview.pushSim
+        ? preview.pushSim.collisionDamages
+            .filter((d) => d.unitId === preview.targetId)
+            .reduce((s, d) => s + d.amount, 0)
+        : 0;
+      const lethalText = preview.targetWillDie ? ' <span class="lethal-badge">💀 可擊殺目標</span>' : '';
+
+      previewHtml = `
+        <div class="preview-box">
+          <div class="preview-title">攻擊預覽：${attacker.name}「${attacker.attack.name}」→ ${target.name}${lethalText}</div>
+          <div class="preview-details">
+            攻擊傷害：<b>${preview.damage}</b>（${triText}${coverText}）｜撞擊傷害：<b>${targetColDmg}</b><br/>
+            ${pushText}${newRedText}
+          </div>
+          <div class="action-row">
+            <button class="btn btn-danger" id="btn-confirm-attack">確認執行攻擊</button>
+            <button class="btn" id="btn-cancel-preview">取消預覽</button>
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    }
   }
 
   const cardsHtml = state.heroes
@@ -277,6 +305,15 @@ export function renderHud(container, state, handlers) {
 
   const heroAllDone = !selectedHero || (selectedHero.hasMoved && selectedHero.hasActed);
 
+  const skillReady = selectedHero && !selectedHero.hasActed && selectedHero.skillCooldown === 0;
+  const skillLabel = selectedHero?.skill
+    ? selectedHero.skillCooldown > 0
+      ? `${selectedHero.skill.name} (CD ${selectedHero.skillCooldown})`
+      : state.actionMode === 'skill'
+      ? `取消技能：${selectedHero.skill.name}`
+      : `技能：${selectedHero.skill.name}`
+    : '技能';
+
   container.innerHTML = `
     ${bannerHtml}
     ${previewHtml}
@@ -284,6 +321,9 @@ export function renderHud(container, state, handlers) {
       <div class="hero-cards">${cardsHtml}</div>
       <div class="action-row">
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn ${state.actionMode === 'skill' ? 'btn-accent' : ''}" id="btn-toggle-skill" ${
+            !skillReady || state.result ? 'disabled' : ''
+          }>${skillLabel}</button>
           <button class="btn" id="btn-cancel-move" ${
             !selectedHero || !selectedHero.hasMoved || selectedHero.hasActed || state.result ? 'disabled' : ''
           }>取消移動</button>
@@ -298,7 +338,6 @@ export function renderHud(container, state, handlers) {
           <button class="btn btn-primary" id="btn-end-turn" ${
             state.phase !== 'PLAYER_TURN' || state.result ? 'disabled' : ''
           }>結束本回合</button>
-          <button class="btn" id="btn-restart">重新開局</button>
         </div>
       </div>
     </div>
@@ -320,6 +359,7 @@ export function renderHud(container, state, handlers) {
   container.querySelectorAll('[data-select-hero]').forEach((btn) => {
     btn.addEventListener('click', () => handlers.onSelectHero(btn.dataset.selectHero));
   });
+  container.querySelector('#btn-toggle-skill')?.addEventListener('click', handlers.onToggleSkill);
   container.querySelector('#btn-cancel-move')?.addEventListener('click', handlers.onCancelMove);
   container.querySelector('#btn-wait-hero')?.addEventListener('click', handlers.onWaitHero);
   container.querySelector('#btn-reset-turn')?.addEventListener('click', handlers.onResetTurn);

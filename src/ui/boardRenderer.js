@@ -1,5 +1,6 @@
 import { TERRAIN } from '../data/maps.js';
-import { getAllEnemyIntentTiles } from '../engine/battleState.js';
+import { getAllEnemyIntentTiles, getSkillTargetPositions } from '../engine/battleState.js';
+import { getFireSpreadPreviewTiles, getThreatenedStructures } from '../engine/fire.js';
 import {
   getAttackableTargets,
   getReachableTiles,
@@ -25,7 +26,14 @@ const TERRAIN_FALLBACK_ICON = {
 };
 
 export function renderBoard(container, state, onTileClick, options = {}) {
-  const { activeEnemyId = null, unitActions = {}, hideMovePreview = false } = options;
+  const {
+    activeEnemyId = null,
+    unitActions = {},
+    hideMovePreview = false,
+    deployMode = false,
+    deploySelectedHeroId = null
+  } = options;
+
   container.innerHTML = '';
   const grid = document.createElement('div');
   grid.className = 'board-grid';
@@ -34,38 +42,52 @@ export function renderBoard(container, state, onTileClick, options = {}) {
   const reachableSet = new Set();
   const attackRangeSet = new Set();
   const attackableSet = new Set();
+  const skillTargetSet = new Set();
 
-  if (selectedHero && state.phase === 'PLAYER_TURN' && !hideMovePreview) {
+  if (!deployMode && selectedHero && state.phase === 'PLAYER_TURN' && !hideMovePreview) {
     if (!selectedHero.hasMoved) {
       for (const p of getReachableTiles(state, selectedHero)) {
         reachableSet.add(`${p.x},${p.y}`);
       }
     }
     if (!selectedHero.hasActed) {
-      for (let ty = 1; ty <= state.map.height; ty++) {
-        for (let tx = 1; tx <= state.map.width; tx++) {
-          if (isWithinAttackRange(selectedHero.attack, selectedHero, { x: tx, y: ty })) {
-            attackRangeSet.add(`${tx},${ty}`);
+      if (state.actionMode === 'skill') {
+        for (const p of getSkillTargetPositions(state, selectedHero)) {
+          skillTargetSet.add(`${p.x},${p.y}`);
+        }
+      } else {
+        for (let ty = 1; ty <= state.map.height; ty++) {
+          for (let tx = 1; tx <= state.map.width; tx++) {
+            if (isWithinAttackRange(selectedHero.attack, selectedHero, { x: tx, y: ty })) {
+              attackRangeSet.add(`${tx},${ty}`);
+            }
           }
         }
-      }
-      for (const t of getAttackableTargets(state, selectedHero)) {
-        attackableSet.add(`${t.x},${t.y}`);
+        for (const t of getAttackableTargets(state, selectedHero)) {
+          attackableSet.add(`${t.x},${t.y}`);
+        }
       }
     }
   }
 
   // 敵人意圖紅格（全程可見）
   const intentMap = new Map();
-  for (const it of getAllEnemyIntentTiles(state)) {
-    const key = `${it.x},${it.y}`;
-    if (!intentMap.has(key)) intentMap.set(key, []);
-    intentMap.get(key).push(it);
+  if (!deployMode) {
+    for (const it of getAllEnemyIntentTiles(state)) {
+      const key = `${it.x},${it.y}`;
+      if (!intentMap.has(key)) intentMap.set(key, []);
+      intentMap.get(key).push(it);
+    }
   }
 
-  // 攻擊預覽：目標傷害、擊殺特效、推擠落點與新紅格
+  // 火焰蔓延預告與受威脅建築（即時更新，規格書 4.5）
+  const spreadSet = new Set(getFireSpreadPreviewTiles(state).map((p) => `${p.x},${p.y}`));
+  const threatenedSet = new Set(getThreatenedStructures(state).map((s) => `${s.x},${s.y}`));
+
+  // 攻擊／技能預覽：目標傷害、擊殺特效、AOE、推擠落點與新紅格
   const preview = state.pendingPreview;
   const targetPreviewKey = preview ? `${preview.targetPos.x},${preview.targetPos.y}` : null;
+  const aoeSet = new Set((preview?.aoeTiles ?? []).map((p) => `${p.x},${p.y}`));
   const pushLandingKey = preview?.pushSim ? `${preview.pushSim.to.x},${preview.pushSim.to.y}` : null;
   const pushHasCollision = Boolean(preview?.pushSim?.collision);
   const blockerCollisionKey =
@@ -77,11 +99,16 @@ export function renderBoard(container, state, onTileClick, options = {}) {
   );
 
   // 增援提前一回合標示（規格書 2.3）
-  const incomingReinforcement = state.pendingReinforcements.some(
-    (r) => r.turn === state.turn + 1
-  );
+  const arrivingNext = (state.pendingReinforcements ?? []).filter((r) => r.turn === state.turn + 1);
   const spawnSet = new Set(
-    incomingReinforcement ? state.map.spawnPositions.map((p) => `${p.x},${p.y}`) : []
+    arrivingNext
+      .map((r) => state.map.spawnPositions[r.spawnIndex ?? 0] ?? state.map.spawnPositions[0])
+      .filter(Boolean)
+      .map((p) => `${p.x},${p.y}`)
+  );
+
+  const deploySet = new Set(
+    deployMode ? state.map.deployPositions.map((p) => `${p.x},${p.y}`) : []
   );
 
   for (let y = 1; y <= state.map.height; y++) {
@@ -93,6 +120,8 @@ export function renderBoard(container, state, onTileClick, options = {}) {
       el.dataset.x = String(x);
       el.dataset.y = String(y);
 
+      if (deploySet.has(key)) el.classList.add('is-deploy-zone');
+
       const isReach = reachableSet.has(key);
       const isAtkRange = attackRangeSet.has(key);
       if (isReach && isAtkRange) {
@@ -102,11 +131,15 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         if (isAtkRange) el.classList.add('is-attack-range');
       }
       if (attackableSet.has(key)) el.classList.add('is-attackable');
-      if (selectedHero && selectedHero.x === x && selectedHero.y === y) {
+      if (skillTargetSet.has(key) || aoeSet.has(key)) el.classList.add('is-skill-target');
+      if (
+        (selectedHero && selectedHero.x === x && selectedHero.y === y) ||
+        (deployMode && deploySelectedHeroId && getUnitAt(state, x, y)?.id === deploySelectedHeroId)
+      ) {
         el.classList.add('is-selected');
       }
 
-      // 1. 地形底圖（滿版鋪，失敗時退回底色＋文字）
+      // 1. 地形底圖
       const terrainFile = getTerrainAssetFile(tile.terrain);
       if (isAssetAvailable(terrainFile)) {
         const bgImg = document.createElement('img');
@@ -126,6 +159,43 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         el.appendChild(tIcon);
       }
 
+      // 1.5 火焰燃燒格（動態火焰＋剩餘結算次數，區分森林與平地）
+      if (tile.burningTicks > 0) {
+        const isForestFire = tile.terrain === TERRAIN.FOREST;
+        el.classList.add('tile-burning', isForestFire ? 'burn-forest' : 'burn-plain');
+        const flameLayer = document.createElement('div');
+        flameLayer.className = 'fire-flames';
+        flameLayer.innerHTML = `
+          <span class="flame-tongue f1"></span>
+          <span class="flame-tongue f2"></span>
+          ${isForestFire ? '<span class="flame-tongue f3"></span>' : ''}
+        `;
+        el.appendChild(flameLayer);
+
+        const burnBadge = document.createElement('span');
+        burnBadge.className = 'burn-ticks-badge';
+        burnBadge.textContent = `🔥${tile.burningTicks}`;
+        el.appendChild(burnBadge);
+      }
+
+      // 1.6 火焰蔓延預告（下回合將點燃的森林格）
+      if (spreadSet.has(key)) {
+        el.classList.add('is-spread-preview');
+        const spTag = document.createElement('span');
+        spTag.className = 'spread-tag';
+        spTag.textContent = '🔥蔓延';
+        el.appendChild(spTag);
+      }
+
+      // 1.7 建築／祭壇相鄰起火警告
+      if (threatenedSet.has(key)) {
+        el.classList.add('is-structure-threatened');
+        const warn = document.createElement('span');
+        warn.className = 'struct-fire-warn';
+        warn.textContent = '⚠火脅';
+        el.appendChild(warn);
+      }
+
       // 2. 敵人意圖紅格＋來源編號＋傷害數字
       const intents = intentMap.get(key);
       if (intents && intents.length > 0) {
@@ -140,7 +210,7 @@ export function renderBoard(container, state, onTileClick, options = {}) {
       }
 
       // 3. 目標傷害／擊殺預覽、推擠落點與新紅格預覽
-      if (targetPreviewKey === key && preview) {
+      if (targetPreviewKey === key && preview && preview.damage > 0) {
         if (preview.targetWillDie) el.classList.add('is-lethal-target');
         const dmgTag = document.createElement('span');
         dmgTag.className = `preview-dmg-tag ${preview.targetWillDie ? 'is-lethal' : ''}`;
@@ -184,7 +254,7 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         el.appendChild(sp);
       }
 
-      // 4. 單位精靈圖（腳底貼格底、高度 82%、contain、腳底光圈＋血條＋行動狀態）
+      // 4. 單位精靈圖
       const unit = getUnitAt(state, x, y);
       if (unit) {
         const action = unitActions[unit.id] ?? 'idle';
@@ -196,7 +266,6 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         const actedCls = isDone ? 'acted' : '';
         slot.className = `unit-slot ${isHero ? 'is-hero' : 'is-enemy'} ${actingCls} ${actedCls}`;
 
-        // 腳底光圈（藍＝未移動、橘＝已移動未攻擊、青＝已攻擊未移動、紅＝敵方）
         const aura = document.createElement('div');
         let auraCls = 'aura-enemy';
         if (isHero) {
@@ -224,7 +293,6 @@ export function renderBoard(container, state, onTileClick, options = {}) {
           slot.appendChild(createFallbackToken(unit));
         }
 
-        // 血量條（藍＝我方、紅＝敵方）
         const hpPill = document.createElement('div');
         hpPill.className = `unit-hp-pill ${isHero ? 'hp-hero' : 'hp-enemy'}`;
         const pct = Math.max(0, Math.round((unit.hp / unit.maxHp) * 100));
@@ -234,7 +302,14 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         `;
         slot.appendChild(hpPill);
 
-        if (isHero && !isDone) {
+        if (unit.burningTicks > 0) {
+          const uBurn = document.createElement('span');
+          uBurn.className = 'unit-burn-tag';
+          uBurn.textContent = `🔥${unit.burningTicks}`;
+          slot.appendChild(uBurn);
+        }
+
+        if (isHero && !isDone && !deployMode) {
           if (unit.hasMoved && !unit.hasActed) {
             const st = document.createElement('span');
             st.className = 'hero-state-tag st-moved';
@@ -276,25 +351,50 @@ function createFallbackToken(unit) {
 }
 
 /**
- * 在棋盤格上播放傷害／撞擊／守護值減少的動態效果
+ * 在棋盤格上播放傷害／撞擊／火焰／滅火／焦土／守護值減少的動態效果
  */
 export function playBoardEffects(container, events = []) {
   for (const ev of events) {
-    if (ev.type !== 'damage' && ev.type !== 'collision' && ev.type !== 'guardian') continue;
     const tileEl = container.querySelector(`.tile[data-x="${ev.x}"][data-y="${ev.y}"]`);
     if (!tileEl) continue;
 
-    tileEl.classList.remove('fx-hit-shake');
-    void tileEl.offsetWidth;
-    tileEl.classList.add('fx-hit-shake');
+    if (
+      ev.type === 'damage' ||
+      ev.type === 'fire_damage' ||
+      ev.type === 'collision' ||
+      ev.type === 'guardian' ||
+      ev.type === 'fire_guardian'
+    ) {
+      tileEl.classList.remove('fx-hit-shake');
+      void tileEl.offsetWidth;
+      tileEl.classList.add('fx-hit-shake');
 
-    const pop = document.createElement('span');
-    pop.className = `fx-dmg-pop ${ev.type === 'guardian' ? 'fx-guardian' : ''}`;
-    if (ev.type === 'guardian') pop.textContent = `護-${ev.amount}`;
-    else if (ev.type === 'collision') pop.textContent = `撞-${ev.amount}`;
-    else pop.textContent = `-${ev.amount}`;
+      const pop = document.createElement('span');
+      const isFire = ev.type === 'fire_damage' || ev.type === 'fire_guardian';
+      pop.className = `fx-dmg-pop ${
+        ev.type === 'guardian' || ev.type === 'fire_guardian' ? 'fx-guardian' : ''
+      } ${isFire ? 'fx-fire-pop' : ''}`;
+      if (ev.type === 'guardian' || ev.type === 'fire_guardian') pop.textContent = `護-${ev.amount}`;
+      else if (ev.type === 'collision') pop.textContent = `撞-${ev.amount}`;
+      else if (ev.type === 'fire_damage') pop.textContent = `🔥-${ev.amount}`;
+      else pop.textContent = `-${ev.amount}`;
 
-    tileEl.appendChild(pop);
-    setTimeout(() => pop.remove(), 800);
+      tileEl.appendChild(pop);
+      setTimeout(() => pop.remove(), 850);
+    } else if (ev.type === 'ignite' || ev.type === 'fire_spread') {
+      const burst = document.createElement('div');
+      burst.className = 'fx-ignite-ring';
+      tileEl.appendChild(burst);
+      setTimeout(() => burst.remove(), 650);
+    } else if (ev.type === 'extinguish') {
+      const splash = document.createElement('div');
+      splash.className = 'fx-extinguish-ring';
+      splash.textContent = '💧';
+      tileEl.appendChild(splash);
+      setTimeout(() => splash.remove(), 700);
+    } else if (ev.type === 'tile_scorched') {
+      tileEl.classList.add('fx-scorched-flash');
+      setTimeout(() => tileEl.classList.remove('fx-scorched-flash'), 700);
+    }
   }
 }

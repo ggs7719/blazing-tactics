@@ -21,6 +21,18 @@ export const HERO_DEFS = {
       push: 1,
       ignites: false,
       isRanged: false
+    },
+    skill: {
+      id: 'swap',
+      name: '王者換位',
+      cooldown: 2,
+      minRange: 1,
+      maxRange: 2,
+      lineOnly: false,
+      targetType: 'ally',
+      damage: 0,
+      push: 0,
+      description: '與距離 2 以內的友軍交換位置，不造成傷害。'
     }
   },
   knight: {
@@ -41,6 +53,19 @@ export const HERO_DEFS = {
       push: 1,
       ignites: false,
       isRanged: false
+    },
+    skill: {
+      id: 'hook',
+      name: '勾槍拉拽',
+      cooldown: 2,
+      minRange: 2,
+      maxRange: 2,
+      lineOnly: true,
+      targetType: 'enemy',
+      damage: 1,
+      pull: 1,
+      push: 0,
+      description: '射程 2 直線，造成 1 點傷害並將目標拉近 1 格。'
     }
   },
   mage: {
@@ -61,6 +86,21 @@ export const HERO_DEFS = {
       push: 0,
       ignites: true,
       isRanged: true
+    },
+    skill: {
+      id: 'blast',
+      name: '爆炎推波',
+      cooldown: 3,
+      minRange: 1,
+      maxRange: 2,
+      lineOnly: false,
+      targetType: 'tile',
+      damage: 1,
+      push: 1,
+      ignites: true,
+      isRanged: true,
+      aoeAdjacent: true,
+      description: '指定距離 2 內一格，該格與相鄰格敵人受 1 傷並推離中心 1 格，中心格點燃。'
     }
   },
   archer: {
@@ -81,6 +121,20 @@ export const HERO_DEFS = {
       push: 1,
       ignites: false,
       isRanged: true
+    },
+    skill: {
+      id: 'water_arrow',
+      name: '水箭',
+      cooldown: 2,
+      minRange: 2,
+      maxRange: 3,
+      lineOnly: false,
+      targetType: 'enemy_or_fire',
+      damage: 1,
+      push: 1,
+      extinguishes: true,
+      isRanged: true,
+      description: '射程 2–3，傷害 1，熄滅目標格火焰並解除燃燒狀態，推擠 1 格。'
     }
   }
 };

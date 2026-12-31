@@ -2,7 +2,7 @@ import { TERRAIN, TERRAIN_INFO, parseMapGrid } from '../data/maps.js';
 import { DIRECTIONS } from './combatMath.js';
 
 /**
- * 依規格書 7.4 自動驗證地圖合法性
+ * 依規格書 7.4 自動驗證地圖合法性（涵蓋第 1–5 關）
  */
 export function validateMapStage(stage) {
   const errors = [];
@@ -17,8 +17,15 @@ export function validateMapStage(stage) {
 
   // 祭壇 / 建築數量檢查
   const altars = parsed.structures.filter((s) => s.type === 'altar');
-  if (stage.objectiveType === 'altar' && altars.length !== 1) {
+  const buildings = parsed.structures.filter((s) => s.type === 'building');
+  if ((stage.objectiveType === 'altar' || stage.objectiveType === 'boss') && altars.length !== 1) {
     errors.push(`祭壇關必須恰好有 1 個 A，目前為 ${altars.length}`);
+  }
+  if (stage.objectiveType === 'town' && buildings.length !== stage.expectedBuildings) {
+    errors.push(`城鎮關必須有 ${stage.expectedBuildings} 個 B，目前為 ${buildings.length}`);
+  }
+  if (stage.hasBoss && !parsed.bossPosition) {
+    errors.push('Boss 關必須有 1 個 K（卡爾斯初始位置）');
   }
 
   // 部署區恰好 3 格
@@ -32,6 +39,9 @@ export function validateMapStage(stage) {
   }
   if (parsed.randomEnemyCandidates.length < stage.randomEnemies.length) {
     errors.push('隨機候選格 ? 數量不足');
+  }
+  if ((stage.reinforcements?.length ?? 0) > 0 && parsed.spawnPositions.length === 0) {
+    errors.push('有增援設定但地圖缺少 S 格');
   }
 
   // 單一森林連通區塊不超過 6 格（規格書 4.7 / 7.4）
@@ -112,6 +122,7 @@ export function validateMapStage(stage) {
     ...parsed.randomEnemyCandidates,
     ...parsed.spawnPositions
   ];
+  if (parsed.bossPosition) allCheckPos.push(parsed.bossPosition);
 
   for (const pos of allCheckPos) {
     if (!reachableFromDeploy.has(`${pos.x},${pos.y}`)) {

@@ -1,5 +1,5 @@
 /**
- * 敵種定義（依據規格書第 6 章）
+ * 敵種與指揮官卡爾斯定義（依據規格書第 6 章）
  */
 export const ENEMY_DEFS = {
   axe: {
@@ -85,5 +85,37 @@ export const ENEMY_DEFS = {
       isRanged: true
     },
     priority: ['structure_adjacent', 'hero']
+  },
+  karls: {
+    id: 'karls',
+    name: '指揮官卡爾斯',
+    isBoss: true,
+    weapon: 'sword',
+    weaponLabel: '劍',
+    maxHp: 12,
+    move: 3,
+    shortLabel: '卡爾斯',
+    color: '#7f1d1d',
+    attack: {
+      name: '燃燒大劍',
+      minRange: 1,
+      maxRange: 1,
+      lineOnly: false,
+      damage: 2,
+      push: 1,
+      ignites: true,
+      isRanged: false
+    },
+    sweepAttack: {
+      name: '烈焰橫掃',
+      minRange: 1,
+      maxRange: 1,
+      lineOnly: true,
+      damage: 2,
+      push: 0,
+      ignites: true,
+      isRanged: false
+    },
+    priority: ['structure', 'hero']
   }
 };

@@ -1,5 +1,6 @@
+import { TERRAIN_INFO } from '../data/maps.js';
 import { DIRECTIONS, getPushDirection, manhattan } from './combatMath.js';
-import { getReachableTiles, isWithinAttackRange } from './pathfinding.js';
+import { getReachableTiles, getTile, isWithinAttackRange } from './pathfinding.js';
 
 function getDirectionRankFromTarget(targetPos, attackerPos) {
   const dx = attackerPos.x - targetPos.x;
@@ -8,7 +9,6 @@ function getDirectionRankFromTarget(targetPos, attackerPos) {
   if (dx > 0 && dy === 0) return 1; // 右
   if (dx === 0 && dy > 0) return 2; // 下
   if (dx < 0 && dy === 0) return 3; // 左
-  // 非正交方向（如遠程斜角）仍給予確定性排序
   if (dy < 0) return 4;
   if (dx > 0) return 5;
   if (dy > 0) return 6;
@@ -25,6 +25,33 @@ function getTargetsForPriority(state, priorityType) {
       y: s.y
     }));
   }
+  if (priorityType === 'structure_adjacent') {
+    const adjTargets = [];
+    const seen = new Set();
+    for (const s of state.map.structures) {
+      for (const d of DIRECTIONS) {
+        const nx = s.x + d.dx;
+        const ny = s.y + d.dy;
+        const key = `${nx},${ny}`;
+        if (seen.has(key)) continue;
+        const tile = getTile(state, nx, ny);
+        if (tile && TERRAIN_INFO[tile.terrain].passable) {
+          seen.add(key);
+          adjTargets.push({
+            kind: 'structure_adjacent',
+            id: `adj_${s.id}_${nx}_${ny}`,
+            name: `${s.name}旁`,
+            x: nx,
+            y: ny,
+            flammable: TERRAIN_INFO[tile.terrain].flammable && tile.burningTicks === 0
+          });
+        }
+      }
+    }
+    // 優先點燃尚未起火且可燃的鄰格
+    adjTargets.sort((a, b) => Number(b.flammable) - Number(a.flammable));
+    return adjTargets;
+  }
   if (priorityType === 'hero') {
     return state.heroes
       .filter((h) => h.alive)
@@ -40,17 +67,36 @@ function getTargetsForPriority(state, priorityType) {
 }
 
 /**
+ * 計算卡爾斯「烈焰橫掃」身前一排 3 格相對偏移量（規格書 6.3）
+ */
+function buildKarlsSweepOffsets(dir) {
+  const perp = dir.dx === 0 ? { dx: 1, dy: 0 } : { dx: 0, dy: 1 };
+  return [
+    { dx: dir.dx - perp.dx, dy: dir.dy - perp.dy },
+    { dx: dir.dx, dy: dir.dy },
+    { dx: dir.dx + perp.dx, dy: dir.dy + perp.dy }
+  ];
+}
+
+/**
  * 計算單一敵人的意圖（規格書 6.2 確定性規則）：
  * 1. 依優先序選目標
  * 2. 以 BFS/Dijkstra 找移動範圍內能攻擊到目標的格子；多個時選離目標最近者，
  *    再平手時依「上、右、下、左」方向順序決定
- * 3. 移動並鎖定相對偏移量 lockedOffset（被推擠後攻擊格跟著平移）
+ * 3. 移動並鎖定相對偏移量 lockedOffsets（被推擠後攻擊格跟著平移）
  * 4. 攻擊不到任何目標時，朝優先目標移動到最近的位置，不鎖定攻擊
  */
 export function computeSingleEnemyIntent(state, enemy) {
   if (!enemy.alive) return null;
 
-  const reachable = getReachableTiles(state, enemy);
+  // 卡爾斯半血（生命 <= 6）後移動 +1（規格書 6.3）
+  const effectiveMove = enemy.isBoss && enemy.hp <= 6 ? enemy.baseMove + 1 : enemy.move;
+  const enemyForMove = { ...enemy, move: effectiveMove };
+  const reachable = getReachableTiles(state, enemyForMove);
+
+  // 卡爾斯每第 3 個意圖階段使用「烈焰橫掃」（規格書 6.3）
+  const isKarlsSweep = Boolean(enemy.isBoss && enemy.intentCount > 0 && enemy.intentCount % 3 === 0);
+  const attackSpec = isKarlsSweep ? enemy.sweepAttack : enemy.attack;
 
   for (const priorityType of enemy.priority) {
     const targets = getTargetsForPriority(state, priorityType);
@@ -59,7 +105,7 @@ export function computeSingleEnemyIntent(state, enemy) {
     const candidates = [];
     for (const target of targets) {
       for (const tilePos of reachable) {
-        if (isWithinAttackRange(enemy.attack, tilePos, target)) {
+        if (isWithinAttackRange(attackSpec, tilePos, target)) {
           candidates.push({
             target,
             movePos: tilePos,
@@ -81,16 +127,18 @@ export function computeSingleEnemyIntent(state, enemy) {
       });
 
       const chosen = candidates[0];
-      const lockedOffset = {
-        dx: chosen.target.x - chosen.movePos.x,
-        dy: chosen.target.y - chosen.movePos.y
-      };
       const lockedDir = getPushDirection(chosen.movePos, chosen.target);
+      const lockedOffsets = isKarlsSweep && lockedDir
+        ? buildKarlsSweepOffsets(lockedDir)
+        : [{ dx: chosen.target.x - chosen.movePos.x, dy: chosen.target.y - chosen.movePos.y }];
 
       return {
         moveTo: { x: chosen.movePos.x, y: chosen.movePos.y },
-        lockedOffset,
+        lockedOffsets,
+        lockedOffset: lockedOffsets[0],
         lockedDir,
+        isSweep: isKarlsSweep,
+        activeAttack: attackSpec,
         targetKind: chosen.target.kind,
         targetName: chosen.target.name
       };
@@ -122,8 +170,11 @@ export function computeSingleEnemyIntent(state, enemy) {
 
     return {
       moveTo: { x: sortedMoves[0].x, y: sortedMoves[0].y },
+      lockedOffsets: [],
       lockedOffset: null,
       lockedDir: null,
+      isSweep: false,
+      activeAttack: enemy.attack,
       targetKind: null,
       targetName: null
     };
@@ -131,8 +182,11 @@ export function computeSingleEnemyIntent(state, enemy) {
 
   return {
     moveTo: { x: enemy.x, y: enemy.y },
+    lockedOffsets: [],
     lockedOffset: null,
     lockedDir: null,
+    isSweep: false,
+    activeAttack: enemy.attack,
     targetKind: null,
     targetName: null
   };
@@ -142,27 +196,37 @@ export function computeSingleEnemyIntent(state, enemy) {
  * 依敵人當前位置與鎖定的相對偏移量，取得目前紅格座標（推擠後自動平移）
  */
 export function getEnemyLockedAttackTiles(enemy, mapWidth = 8, mapHeight = 8, overridePos = null) {
-  if (!enemy.alive || !enemy.lockedOffset) return [];
+  if (!enemy.alive) return [];
+  const offsets =
+    enemy.lockedOffsets?.length > 0
+      ? enemy.lockedOffsets
+      : enemy.lockedOffset
+      ? [enemy.lockedOffset]
+      : [];
+  if (offsets.length === 0) return [];
+
   const baseX = overridePos ? overridePos.x : enemy.x;
   const baseY = overridePos ? overridePos.y : enemy.y;
-  const tx = baseX + enemy.lockedOffset.dx;
-  const ty = baseY + enemy.lockedOffset.dy;
+  const atk = enemy.activeAttack ?? enemy.attack;
+  const tiles = [];
 
-  if (tx < 1 || tx > mapWidth || ty < 1 || ty > mapHeight) {
-    return [];
-  }
-
-  return [
-    {
+  for (const off of offsets) {
+    const tx = baseX + off.dx;
+    const ty = baseY + off.dy;
+    if (tx < 1 || tx > mapWidth || ty < 1 || ty > mapHeight) continue;
+    tiles.push({
       x: tx,
       y: ty,
-      damage: enemy.attack.damage,
-      push: enemy.attack.push ?? 0,
+      damage: atk.damage,
+      push: atk.push ?? 0,
+      ignites: Boolean(atk.ignites),
       dir: enemy.lockedDir,
       enemyId: enemy.id,
-      intentOrder: enemy.intentOrder
-    }
-  ];
+      intentOrder: enemy.intentOrder,
+      isSweep: Boolean(enemy.isSweep)
+    });
+  }
+  return tiles;
 }
 
 export { DIRECTIONS };
