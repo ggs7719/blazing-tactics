@@ -212,10 +212,11 @@ function handleBattleResultTransition() {
   if (state.result.status === 'victory') {
     playSfx('victory', settings.sfxEnabled);
     const { finished } = processStageClear(run, state);
+    lobby.bestGuardian = Math.max(lobby.bestGuardian, run.guardian);
+    saveLobbyProgress(lobby);
     if (finished) {
       lobby.ember += run.emberEarned;
       lobby.clears += 1;
-      lobby.bestGuardian = Math.max(lobby.bestGuardian, run.guardian);
       saveLobbyProgress(lobby);
       clearRunProgress();
       savedRun = null;
@@ -227,6 +228,7 @@ function handleBattleResultTransition() {
     }
   } else {
     playSfx('defeat', settings.sfxEnabled);
+    run.guardian = state.guardian;
     finalizeRunFailureOrRetreat(run, false);
     lobby.ember += run.emberEarned;
     saveLobbyProgress(lobby);
@@ -485,6 +487,7 @@ async function runAnimatedEnemyTurn() {
   const boardWrapEl = document.getElementById('board-wrap');
 
   try {
+    renderBattleView();
     await showPhaseBanner({
       tone: 'enemy',
       title: '⚔ 敵方行動階段',
@@ -565,24 +568,27 @@ async function runAnimatedEnemyTurn() {
 
     if (state.lastTurnReinforcements?.length > 0) {
       renderBattleView();
-      const desc = state.lastTurnReinforcements
-        .map((r) => `${r.name} 登場於 (${r.x},${r.y})`)
-        .join('、');
-      await showPhaseBanner({
-        tone: 'enemy',
-        title: '⚠ 敵軍增援登場！',
-        subtitle: `第 ${state.turn} 回合：${desc}`
-      }, 0);
     }
 
     await animateEnemyMoves(moveRecords);
     turnStartSnapshot = structuredClone(state);
     persistRun();
     renderBattleView();
+
+    let turnTitle = `第 ${state.turn} 回合 — 玩家階段`;
+    let turnSub = '敵人已鎖定新意圖紅格，請指揮英雄行動';
+    if (state.lastTurnReinforcements?.length > 0) {
+      const desc = state.lastTurnReinforcements
+        .map((r) => `${r.name} 登場於 (${r.x},${r.y})`)
+        .join('、');
+      turnTitle = `第 ${state.turn} 回合 — 玩家階段（⚠ 敵軍增援）`;
+      turnSub = `增援登場：${desc}｜敵人已鎖定新意圖紅格，請指揮英雄行動`;
+    }
+
     await showPhaseBanner({
       tone: 'player',
-      title: `第 ${state.turn} 回合 — 玩家階段`,
-      subtitle: '敵人已鎖定新意圖紅格，請指揮英雄行動'
+      title: turnTitle,
+      subtitle: turnSub
     }, 0);
   } finally {
     activeEnemyId = null;

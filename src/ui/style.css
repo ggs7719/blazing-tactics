@@ -766,6 +766,25 @@ body {
   pointer-events: none;
 }
 
+.tile.is-reachable-dim::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: rgba(59, 130, 246, 0.12);
+}
+
+.tile.is-skill-range::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: rgba(6, 182, 212, 0.16);
+  box-shadow: inset 0 0 0 1.5px rgba(34, 211, 238, 0.65);
+}
+
 .tile.is-reachable::after {
   background: rgba(59, 130, 246, 0.34);
   box-shadow: inset 0 0 0 2px #60a5fa;
@@ -1029,17 +1048,33 @@ body {
   pointer-events: none;
 }
 
+@keyframes reinforcePulse {
+  0%, 100% { box-shadow: inset 0 0 0 2.5px #fb923c; }
+  50% { box-shadow: inset 0 0 0 3.5px #facc15; }
+}
+
+.tile.is-reinforce-spawn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  animation: reinforcePulse 1s ease-in-out infinite;
+}
+
 .reinforce-tag {
   position: absolute;
-  top: 1px;
-  left: 1px;
-  background: #7c2d12;
-  color: #fed7aa;
-  font-size: 0.55rem;
-  font-weight: 700;
-  padding: 1px 3px;
-  border-radius: 3px;
-  z-index: 3;
+  top: 2px;
+  left: 2px;
+  background: rgba(124, 45, 18, 0.94);
+  color: #fef08a;
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid #f59e0b;
+  z-index: 4;
+  pointer-events: none;
 }
 
 /* 單位精靈圖（腳底貼格底、高度 90%、contain） */
@@ -1826,30 +1861,31 @@ body {
   animation: flameDance 0.55s ease-in-out infinite;
 }
 
-.burn-forest .flame-tongue.f1 { width: 34%; height: 64%; left: 16%; }
-.burn-forest .flame-tongue.f2 { width: 36%; height: 76%; right: 16%; animation-delay: 0.2s; }
-.burn-forest .flame-tongue.f3 { width: 30%; height: 58%; left: 36%; animation-delay: 0.35s; }
-.burn-plain .flame-tongue.f1 { width: 28%; height: 44%; left: 22%; }
-.burn-plain .flame-tongue.f2 { width: 26%; height: 48%; right: 22%; animation-delay: 0.25s; }
+.burn-forest .flame-tongue.f1 { width: 22%; height: 42%; left: 16%; }
+.burn-forest .flame-tongue.f2 { width: 24%; height: 48%; right: 16%; animation-delay: 0.2s; }
+.burn-forest .flame-tongue.f3 { width: 20%; height: 38%; left: 40%; animation-delay: 0.35s; }
+.burn-plain .flame-tongue.f1 { width: 20%; height: 34%; left: 22%; }
+.burn-plain .flame-tongue.f2 { width: 18%; height: 36%; right: 22%; animation-delay: 0.25s; }
 
 .burn-ticks-badge {
   position: absolute;
   bottom: 2px;
-  right: 2px;
+  left: 2px;
   z-index: 4;
-  background: rgba(124, 45, 18, 0.92);
+  background: rgba(124, 45, 18, 0.94);
   color: #fde047;
-  font-size: 0.62rem;
+  font-size: 0.72rem;
   font-weight: 800;
-  padding: 1px 4px;
+  padding: 1px 5px;
   border-radius: 4px;
+  border: 1px solid rgba(251, 146, 60, 0.8);
   pointer-events: none;
 }
 
 /* 火焰蔓延預告（橘色呼吸邊框） */
 @keyframes spreadBreathe {
-  0%, 100% { box-shadow: inset 0 0 0 2.5px rgba(249, 115, 22, 0.85); background: rgba(249, 115, 22, 0.14); }
-  50% { box-shadow: inset 0 0 0 3.5px #fb923c, 0 0 8px rgba(251, 146, 60, 0.7); background: rgba(249, 115, 22, 0.28); }
+  0%, 100% { box-shadow: inset 0 0 0 3px rgba(249, 115, 22, 0.9); background: rgba(249, 115, 22, 0.16); }
+  50% { box-shadow: inset 0 0 0 4px #fb923c, 0 0 10px rgba(251, 146, 60, 0.8); background: rgba(249, 115, 22, 0.3); }
 }
 
 .tile.is-spread-preview::after {
@@ -1866,12 +1902,12 @@ body {
   top: 2px;
   left: 2px;
   z-index: 4;
-  background: rgba(154, 52, 18, 0.92);
+  background: rgba(154, 52, 18, 0.94);
   color: #fed7aa;
-  font-size: 0.58rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  padding: 1px 3px;
-  border-radius: 3px;
+  padding: 1px 4px;
+  border-radius: 4px;
   pointer-events: none;
 }
 

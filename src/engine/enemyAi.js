@@ -37,19 +37,25 @@ function getTargetsForPriority(state, priorityType) {
         const tile = getTile(state, nx, ny);
         if (tile && TERRAIN_INFO[tile.terrain].passable) {
           seen.add(key);
+          const occupiedByEnemy = state.enemies.some((e) => e.alive && e.x === nx && e.y === ny);
           adjTargets.push({
             kind: 'structure_adjacent',
             id: `adj_${s.id}_${nx}_${ny}`,
             name: `${s.name}旁`,
             x: nx,
             y: ny,
+            occupiedByEnemy,
             flammable: TERRAIN_INFO[tile.terrain].flammable && tile.burningTicks === 0
           });
         }
       }
     }
-    // 優先點燃尚未起火且可燃的鄰格
-    adjTargets.sort((a, b) => Number(b.flammable) - Number(a.flammable));
+    // 優先避開友軍所在格，並優先點燃尚未起火且可燃的鄰格
+    adjTargets.sort(
+      (a, b) =>
+        Number(a.occupiedByEnemy) - Number(b.occupiedByEnemy) ||
+        Number(b.flammable) - Number(a.flammable)
+    );
     return adjTargets;
   }
   if (priorityType === 'hero') {

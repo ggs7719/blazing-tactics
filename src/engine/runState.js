@@ -223,11 +223,14 @@ export function applyRunUpgrade(run, upgradeId, targetHeroDefId = null) {
       if (h) h.attack.push += 1;
       break;
     }
+    case 'water_arrow':
     case 'archer_water': {
       const h = run.roster.find((x) => x.defId === 'archer');
       if (h) {
         h.skill.cooldown = Math.max(1, h.skill.cooldown - 1);
         h.skill.extinguishAdjacent = true;
+        h.skill.description =
+          '射程 2-4，對目標造成 1 點傷害、推擠 1 格，並撲滅目標格及四方向相鄰格火焰與燃燒狀態。';
       }
       break;
     }

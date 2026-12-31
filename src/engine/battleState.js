@@ -310,6 +310,7 @@ export function runEnemyIntentPhase(state) {
   for (const h of state.heroes) {
     h.hasMoved = false;
     h.hasActed = false;
+    h.waited = false;
     h.movedFrom = null;
     if (h.skillCooldown > 0) {
       h.skillCooldown = Math.max(0, h.skillCooldown - 1);
@@ -428,6 +429,7 @@ export function waitHero(state, heroId) {
 
   hero.hasMoved = true;
   hero.hasActed = true;
+  hero.waited = true;
   hero.movedFrom = null;
   state.selectedHeroId = null;
   state.pendingPreview = null;
@@ -511,16 +513,18 @@ export function previewAttack(state, attackerId, targetPos, useSkill = false) {
   const targetTile = getTile(state, targetUnit.x, targetUnit.y);
   const numbers = calculateCombatPreviewNumbers(attacker, targetUnit, targetTile);
   const pushDir = numbers.pushDistance > 0 ? getPushDirection(attacker, targetUnit) : null;
-  const pushSim = pushDir
-    ? simulatePush(state, targetUnit.id, pushDir, numbers.pushDistance)
-    : null;
+  const lethalByAttack = targetUnit.hp - numbers.damage <= 0;
+  const pushSim =
+    !lethalByAttack && pushDir
+      ? simulatePush(state, targetUnit.id, pushDir, numbers.pushDistance)
+      : null;
 
   const collisionDmg =
     pushSim?.collisionDamages
       .filter((d) => d.unitId === targetUnit.id)
       .reduce((sum, d) => sum + d.amount, 0) ?? 0;
   const totalTargetDamage = numbers.damage + collisionDmg;
-  const targetWillDie = targetUnit.hp - totalTargetDamage <= 0;
+  const targetWillDie = lethalByAttack || targetUnit.hp - totalTargetDamage <= 0;
 
   let newEnemyIntentTiles = [];
   if (targetUnit.faction === 'enemy' && !targetWillDie && pushSim) {
@@ -588,15 +592,18 @@ function previewHeroSkill(state, attacker, targetPos) {
     const enemy = getUnitAt(state, targetPos.x, targetPos.y);
     if (!enemy || enemy.faction !== 'enemy') return null;
     const pullDir = getPushDirection(enemy, attacker); // 拉近方向＝指向騎士
-    const pushSim = simulatePush(state, enemy.id, pullDir, sk.pull ?? 1);
-    const colDmg = pushSim.collisionDamages
-      .filter((d) => d.unitId === enemy.id)
-      .reduce((s, d) => s + d.amount, 0);
+    const lethalBySkill = enemy.hp - sk.damage <= 0;
+    const pushSim = !lethalBySkill ? simulatePush(state, enemy.id, pullDir, sk.pull ?? 1) : null;
+    const colDmg =
+      pushSim?.collisionDamages
+        .filter((d) => d.unitId === enemy.id)
+        .reduce((s, d) => s + d.amount, 0) ?? 0;
     const totalTargetDamage = sk.damage + colDmg;
-    const targetWillDie = enemy.hp - totalTargetDamage <= 0;
-    const newEnemyIntentTiles = !targetWillDie
-      ? getEnemyLockedAttackTiles(enemy, state.map.width, state.map.height, pushSim.to)
-      : [];
+    const targetWillDie = lethalBySkill || enemy.hp - totalTargetDamage <= 0;
+    const newEnemyIntentTiles =
+      !targetWillDie && pushSim
+        ? getEnemyLockedAttackTiles(enemy, state.map.width, state.map.height, pushSim.to)
+        : [];
 
     const preview = {
       isSkill: true,
@@ -665,7 +672,11 @@ function previewHeroSkill(state, attacker, targetPos) {
     const targetUnit = getUnitAt(state, targetPos.x, targetPos.y);
     const targetEnemy = targetUnit?.faction === 'enemy' ? targetUnit : null;
     const pushDir = targetEnemy ? getPushDirection(attacker, targetEnemy) : null;
-    const pushSim = targetEnemy && pushDir ? simulatePush(state, targetEnemy.id, pushDir, sk.push) : null;
+    const lethalBySkill = targetEnemy ? targetEnemy.hp - sk.damage <= 0 : false;
+    const pushSim =
+      targetEnemy && !lethalBySkill && pushDir
+        ? simulatePush(state, targetEnemy.id, pushDir, sk.push)
+        : null;
     const colDmg =
       pushSim?.collisionDamages
         .filter((d) => d.unitId === targetEnemy.id)

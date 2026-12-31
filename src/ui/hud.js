@@ -200,8 +200,10 @@ export function renderHud(container, state, handlers) {
         : preview.skillId === 'blast'
         ? `中心格點燃；範圍內 ${preview.affectedEnemies?.length ?? 0} 名敵人受 ${preview.damage} 傷並被推開 1 格`
         : preview.skillId === 'water_arrow'
-        ? `熄滅目標格火焰並解除燃燒${target ? `；對目標造成 ${preview.damage} 傷並推擠 ${preview.pushDistance} 格` : ''}`
-        : `造成 ${preview.damage} 傷並拉近 1 格`;
+        ? `${
+            attacker.skill?.extinguishAdjacent ? '撲滅目標格及周圍 4 格火焰與燃燒' : '熄滅目標格火焰並解除燃燒'
+          }${target ? `；對目標造成 ${preview.damage} 傷${preview.targetWillDie ? '（致命擊殺）' : `並推擠 ${preview.pushDistance} 格`}` : ''}`
+        : `造成 ${preview.damage} 傷${preview.targetWillDie ? '（致命擊殺）' : '並拉近 1 格'}`;
 
       previewHtml = `
         <div class="preview-box">
@@ -221,22 +223,27 @@ export function renderHud(container, state, handlers) {
           ? '被克制 -1 傷'
           : '無武器克制';
       const coverText = preview.forestCoverMod < 0 ? '｜森林掩護 -1 傷' : '';
-      const pushText =
-        preview.pushDistance > 0 && preview.pushSim
-          ? `推擠 ${preview.pushDir.label} ${preview.pushDistance} 格 → 落點 (${preview.pushSim.to.x},${preview.pushSim.to.y})${
-              preview.pushSim.collision ? '（撞擊 +1 傷）' : ''
-            }`
-          : preview.ignites
-          ? '點燃目標格（目標獲得燃燒狀態）'
-          : '無推擠';
+      const pushText = preview.targetWillDie
+        ? '目標將被擊殺（不觸發推擠與撞擊）'
+        : preview.pushDistance > 0 && preview.pushSim
+        ? `推擠 ${preview.pushDir.label} ${preview.pushDistance} 格 → 落點 (${preview.pushSim.to.x},${preview.pushSim.to.y})${
+            preview.pushSim.collision ? '（撞擊 +1 傷）' : ''
+          }${preview.pushSim.ignited ? '｜🔥 推入燃燒格（獲燃燒 2 回合）' : ''}`
+        : preview.ignites
+        ? '🔥 點燃目標格（燃燒 2 回合）'
+        : '無推擠';
+      const igniteNote =
+        preview.ignites && preview.pushDistance > 0 && !preview.targetWillDie
+          ? '｜🔥 點燃目標格（2 回合）'
+          : '';
       const newRedText =
         preview.newEnemyIntentTiles.length > 0
           ? `｜推擠後新紅格：(${preview.newEnemyIntentTiles[0].x},${preview.newEnemyIntentTiles[0].y})`
           : preview.targetWillDie
-          ? '｜目標將被擊倒，意圖移除'
+          ? '｜意圖移除'
           : '';
 
-      const targetColDmg = preview.pushSim
+      const targetColDmg = !preview.targetWillDie && preview.pushSim
         ? preview.pushSim.collisionDamages
             .filter((d) => d.unitId === preview.targetId)
             .reduce((s, d) => s + d.amount, 0)
@@ -247,8 +254,10 @@ export function renderHud(container, state, handlers) {
         <div class="preview-box">
           <div class="preview-title">攻擊預覽：${attacker.name}「${attacker.attack.name}」→ ${target.name}${lethalText}</div>
           <div class="preview-details">
-            攻擊傷害：<b>${preview.damage}</b>（${triText}${coverText}）｜撞擊傷害：<b>${targetColDmg}</b><br/>
-            ${pushText}${newRedText}
+            攻擊傷害：<b>${preview.damage}</b>（${triText}${coverText}）${
+              preview.targetWillDie ? '' : `｜撞擊傷害：<b>${targetColDmg}</b>`
+            }<br/>
+            ${pushText}${igniteNote}${newRedText}
           </div>
           <div class="action-row">
             <button class="btn btn-danger" id="btn-confirm-attack">確認執行攻擊</button>
@@ -268,6 +277,9 @@ export function renderHud(container, state, handlers) {
       if (!h.alive) {
         stateCls = 'st-done';
         statusText = '已倒下';
+      } else if (h.waited) {
+        stateCls = 'st-done';
+        statusText = '已待機';
       } else if (h.hasMoved && h.hasActed) {
         stateCls = 'st-done';
         statusText = '已移動已攻擊';
@@ -414,12 +426,13 @@ function renderInspectorContent(state, unit) {
     const locked = getEnemyLockedAttackTiles(unit, state.map.width, state.map.height);
     const intentDesc =
       locked.length > 0
-        ? `鎖定攻擊 (${locked[0].x},${locked[0].y})（${unit.targetName ?? '目標'}）`
+        ? `鎖定${unit.attack.ignites ? '點火' : '攻擊'} (${locked[0].x},${locked[0].y})（${unit.targetName ?? '目標'}）`
         : '本回合僅移動，無鎖定攻擊';
     extraLine = `行動順序 #${unit.intentOrder}｜${intentDesc}`;
   }
 
   const pushText = unit.attack.push > 0 ? `推擠 ${unit.attack.push} 格` : '無推擠';
+  const igniteText = unit.attack.ignites ? '、🔥點燃目標格(2回合)' : '';
   const skillLine = isHero && unit.skill
     ? `<div class="inspector-skill">
         <b>技能「${unit.skill.name}」</b>（CD ${unit.skill.cooldown}${
@@ -444,7 +457,7 @@ function renderInspectorContent(state, unit) {
         <div class="inspector-title">${factionBadge} ${unit.name}（${unit.weaponLabel}）</div>
         <div class="inspector-stats">HP ${unit.hp}/${unit.maxHp}｜移動 ${unit.move}｜(${unit.x},${unit.y})</div>
         <div class="inspector-detail">
-          <b>${unit.attack.name}</b>：射程 ${unit.attack.minRange}-${unit.attack.maxRange}${unit.attack.lineOnly ? '（直線）' : ''}、傷 ${unit.attack.damage}、${pushText}
+          <b>${unit.attack.name}</b>：射程 ${unit.attack.minRange}-${unit.attack.maxRange}${unit.attack.lineOnly ? '（直線）' : ''}、傷 ${unit.attack.damage}、${pushText}${igniteText}
         </div>
         ${skillLine}
         <div class="inspector-sub">${extraLine}</div>

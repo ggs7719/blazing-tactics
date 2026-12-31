@@ -269,4 +269,52 @@ describe('一輪流程、升級與存檔（規格書第 2、8、10.3 章）', ()
     expect(lobby.clears).toBe(2);
     expect(lobby.permanentUpgrades.sacred_flame).toBe(1);
   });
+
+  it('致命攻擊預覽不應回傳推擠與撞擊傷害，水箭精通應同步更新技能說明，且一輪 5 關可完整通關', () => {
+    const state = makeCleanStage1State();
+    const lord = state.heroes.find((h) => h.defId === 'lord');
+    const enemy = state.enemies[0];
+    enemy.hp = 1;
+    lord.x = enemy.x;
+    lord.y = enemy.y < 8 ? enemy.y + 1 : enemy.y - 1;
+
+    const preview = previewAttack(state, lord.id, { x: enemy.x, y: enemy.y }, false);
+    expect(preview.targetWillDie).toBe(true);
+    expect(preview.pushSim).toBeNull();
+    expect(preview.newEnemyIntentTiles).toEqual([]);
+
+    // 模擬完整 5 關一輪流程
+    const run = createRunState({ heroIds: ['lord', 'knight', 'archer'], seed: 2026 });
+    applyRunUpgrade(run, 'archer_water', 'archer');
+    const archerRoster = run.roster.find((h) => h.defId === 'archer');
+    expect(archerRoster.skill.description).toContain('相鄰格');
+
+    // 第 1-5 關模擬通關並記錄每關守護值
+    run.stageIndex = 0;
+    const guardianTrace = [];
+    for (let s = 0; s < ALL_STAGES.length; s++) {
+      const b = createBattleState({
+        stage: ALL_STAGES[s],
+        heroIds: ['lord', 'knight', 'archer'],
+        heroRoster: run.roster,
+        guardian: run.guardian,
+        seed: 2026 + s
+      });
+      // 模擬殲滅所有敵人過關
+      b.enemies.forEach((e) => {
+        e.hp = 0;
+        e.alive = false;
+      });
+      const clearRes = processStageClear(run, b);
+      guardianTrace.push(run.guardian);
+      if (!clearRes.finished) {
+        const choices = drawUpgradeChoices(run, s);
+        applyRunUpgrade(run, choices[0].id, 'lord');
+      } else {
+        expect(run.outcome).toBe('victory');
+      }
+    }
+    expect(guardianTrace).toHaveLength(5);
+    expect(run.clearedStages).toBe(5);
+  });
 });

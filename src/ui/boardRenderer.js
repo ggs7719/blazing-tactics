@@ -42,9 +42,11 @@ export function renderBoard(container, state, onTileClick, options = {}) {
   const reachableSet = new Set();
   const attackRangeSet = new Set();
   const attackableSet = new Set();
+  const skillRangeSet = new Set();
   const skillTargetSet = new Set();
+  const isSkillMode = Boolean(selectedHero && state.actionMode === 'skill' && !selectedHero.hasActed);
 
-  if (!deployMode && selectedHero && state.phase === 'PLAYER_TURN' && !hideMovePreview) {
+  if (!deployMode && !state.result && selectedHero && state.phase === 'PLAYER_TURN' && !hideMovePreview) {
     if (!selectedHero.hasMoved) {
       for (const p of getReachableTiles(state, selectedHero)) {
         reachableSet.add(`${p.x},${p.y}`);
@@ -52,6 +54,15 @@ export function renderBoard(container, state, onTileClick, options = {}) {
     }
     if (!selectedHero.hasActed) {
       if (state.actionMode === 'skill') {
+        if (selectedHero.skill) {
+          for (let ty = 1; ty <= state.map.height; ty++) {
+            for (let tx = 1; tx <= state.map.width; tx++) {
+              if (isWithinAttackRange(selectedHero.skill, selectedHero, { x: tx, y: ty })) {
+                skillRangeSet.add(`${tx},${ty}`);
+              }
+            }
+          }
+        }
         for (const p of getSkillTargetPositions(state, selectedHero)) {
           skillTargetSet.add(`${p.x},${p.y}`);
         }
@@ -70,9 +81,9 @@ export function renderBoard(container, state, onTileClick, options = {}) {
     }
   }
 
-  // 敵人意圖紅格（全程可見）
+  // 敵人意圖紅格（戰鬥結束後清除）
   const intentMap = new Map();
-  if (!deployMode) {
+  if (!deployMode && !state.result) {
     for (const it of getAllEnemyIntentTiles(state)) {
       const key = `${it.x},${it.y}`;
       if (!intentMap.has(key)) intentMap.set(key, []);
@@ -88,10 +99,11 @@ export function renderBoard(container, state, onTileClick, options = {}) {
   const preview = state.pendingPreview;
   const targetPreviewKey = preview ? `${preview.targetPos.x},${preview.targetPos.y}` : null;
   const aoeSet = new Set((preview?.aoeTiles ?? []).map((p) => `${p.x},${p.y}`));
-  const pushLandingKey = preview?.pushSim ? `${preview.pushSim.to.x},${preview.pushSim.to.y}` : null;
-  const pushHasCollision = Boolean(preview?.pushSim?.collision);
+  const pushLandingKey =
+    preview?.pushSim && !preview.targetWillDie ? `${preview.pushSim.to.x},${preview.pushSim.to.y}` : null;
+  const pushHasCollision = Boolean(!preview?.targetWillDie && preview?.pushSim?.collision);
   const blockerCollisionKey =
-    preview?.pushSim?.collision?.type === 'unit'
+    !preview?.targetWillDie && preview?.pushSim?.collision?.type === 'unit'
       ? `${preview.pushSim.collision.x},${preview.pushSim.collision.y}`
       : null;
   const newIntentSet = new Set(
@@ -124,7 +136,10 @@ export function renderBoard(container, state, onTileClick, options = {}) {
 
       const isReach = reachableSet.has(key);
       const isAtkRange = attackRangeSet.has(key);
-      if (isReach && isAtkRange) {
+      if (isSkillMode) {
+        if (isReach) el.classList.add('is-reachable-dim');
+        if (skillRangeSet.has(key)) el.classList.add('is-skill-range');
+      } else if (isReach && isAtkRange) {
         el.classList.add('is-move-and-attack');
       } else {
         if (isReach) el.classList.add('is-reachable');
@@ -248,9 +263,10 @@ export function renderBoard(container, state, onTileClick, options = {}) {
       }
 
       if (spawnSet.has(key)) {
+        el.classList.add('is-reinforce-spawn');
         const sp = document.createElement('span');
         sp.className = 'reinforce-tag';
-        sp.textContent = '⚠增援';
+        sp.textContent = '⬇增援';
         el.appendChild(sp);
       }
 
