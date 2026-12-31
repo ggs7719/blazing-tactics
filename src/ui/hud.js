@@ -223,17 +223,26 @@ export function renderHud(container, state, handlers) {
           ? '被克制 -1 傷'
           : '無武器克制';
       const coverText = preview.forestCoverMod < 0 ? '｜森林掩護 -1 傷' : '';
-      const pushText = preview.targetWillDie
-        ? '目標將被擊殺（不觸發推擠與撞擊）'
+      const targetColDmg = !preview.lethalByAttack && preview.pushSim
+        ? preview.pushSim.collisionDamages
+            .filter((d) => d.unitId === preview.targetId)
+            .reduce((s, d) => s + d.amount, 0)
+        : 0;
+      const pushText = preview.lethalByAttack
+        ? '目標將被攻擊擊殺（不觸發推擠與撞擊）'
         : preview.pushDistance > 0 && preview.pushSim
-        ? `推擠 ${preview.pushDir.label} ${preview.pushDistance} 格 → 落點 (${preview.pushSim.to.x},${preview.pushSim.to.y})${
-            preview.pushSim.collision ? '（撞擊 +1 傷）' : ''
-          }${preview.pushSim.ignited ? '｜🔥 推入燃燒格（獲燃燒 2 回合）' : ''}`
+        ? preview.pushSim.moved
+          ? `推擠 ${preview.pushDir.label} ${preview.pushDistance} 格 → 落點 (${preview.pushSim.to.x},${preview.pushSim.to.y})${
+              preview.pushSim.collision ? '（撞擊 +1 傷）' : ''
+            }${preview.pushSim.ignited ? '｜🔥 推入燃燒格（獲燃燒 2 回合）' : ''}`
+          : `撞擊阻擋未位移（停於原格，撞擊 +${targetColDmg} 傷）${
+              preview.pushSim.ignited ? '｜🔥 處於燃燒格（獲燃燒 2 回合）' : ''
+            }`
         : preview.ignites
         ? '🔥 點燃目標格（燃燒 2 回合）'
         : '無推擠';
       const igniteNote =
-        preview.ignites && preview.pushDistance > 0 && !preview.targetWillDie
+        preview.ignites && preview.pushDistance > 0 && !preview.lethalByAttack
           ? '｜🔥 點燃目標格（2 回合）'
           : '';
       const newRedText =
@@ -243,19 +252,18 @@ export function renderHud(container, state, handlers) {
           ? '｜意圖移除'
           : '';
 
-      const targetColDmg = !preview.targetWillDie && preview.pushSim
-        ? preview.pushSim.collisionDamages
-            .filter((d) => d.unitId === preview.targetId)
-            .reduce((s, d) => s + d.amount, 0)
-        : 0;
-      const lethalText = preview.targetWillDie ? ' <span class="lethal-badge">💀 可擊殺目標</span>' : '';
+      const lethalText = preview.targetWillDie
+        ? preview.lethalByAttack
+          ? ' <span class="lethal-badge">💀 可擊殺目標</span>'
+          : ' <span class="lethal-badge">💀 撞擊可擊殺</span>'
+        : '';
 
       previewHtml = `
         <div class="preview-box">
           <div class="preview-title">攻擊預覽：${attacker.name}「${attacker.attack.name}」→ ${target.name}${lethalText}</div>
           <div class="preview-details">
             攻擊傷害：<b>${preview.damage}</b>（${triText}${coverText}）${
-              preview.targetWillDie ? '' : `｜撞擊傷害：<b>${targetColDmg}</b>`
+              preview.lethalByAttack ? '' : `｜撞擊傷害：<b>${targetColDmg}</b>`
             }<br/>
             ${pushText}${igniteNote}${newRedText}
           </div>
@@ -273,7 +281,7 @@ export function renderHud(container, state, handlers) {
       const sel = h.id === state.selectedHeroId ? 'selected' : '';
       const dead = !h.alive ? 'dead' : '';
       let stateCls = 'st-ready';
-      let statusText = '未移動';
+      let statusText = '待行動';
       if (!h.alive) {
         stateCls = 'st-done';
         statusText = '已倒下';
@@ -424,9 +432,21 @@ function renderInspectorContent(state, unit) {
   let extraLine = triHint;
   if (!isHero) {
     const locked = getEnemyLockedAttackTiles(unit, state.map.width, state.map.height);
+    let lockedTargetLabel = '';
+    if (locked.length > 0) {
+      const lt = getTile(state, locked[0].x, locked[0].y);
+      const lu = getUnitAt(state, locked[0].x, locked[0].y);
+      if (lt?.terrain === TERRAIN.ALTAR || lt?.terrain === TERRAIN.BUILDING) {
+        lockedTargetLabel = TERRAIN_INFO[lt.terrain].label;
+      } else if (lu) {
+        lockedTargetLabel = lu.name;
+      } else {
+        lockedTargetLabel = '空地';
+      }
+    }
     const intentDesc =
       locked.length > 0
-        ? `鎖定${unit.attack.ignites ? '點火' : '攻擊'} (${locked[0].x},${locked[0].y})（${unit.targetName ?? '目標'}）`
+        ? `鎖定${unit.attack.ignites ? '點火' : '攻擊'} (${locked[0].x},${locked[0].y})（${lockedTargetLabel}）`
         : '本回合僅移動，無鎖定攻擊';
     extraLine = `行動順序 #${unit.intentOrder}｜${intentDesc}`;
   }
@@ -643,8 +663,8 @@ export function renderHelpModal(container, isOpen, onClose) {
         <p><b>1. 操作流程：</b>點選下方或棋盤上的<b>藍圈英雄</b> → 點擊<b>藍色格</b>移動（行動前可按「取消移動」退回原位）→ 點擊射程內<b>紅圈敵人</b>檢視攻擊預覽 → 確認執行。</p>
         <p><b>2. 紅格意圖與推擠平移：</b>紅格代表敵人本回合鎖定的攻擊位置，格上標有 <code>#編號</code> 與傷害（如 <code>#1 ⚔2</code> 或 <code>#2 護-1</code>）。<b>推擠敵人會讓它的紅格跟著平移、方向不變</b>，把敵人推離聖火祭壇即可避免扣守護值！</p>
         <p><b>3. 推擠撞擊：</b>被推擠撞到山地／城牆／祭壇／邊界會停下並受 <b>1 點撞擊傷</b>；撞到其他單位則雙方各受 <b>1 點撞擊傷</b>。</p>
-        <p><b>4. 武器三角與地形：</b>劍克斧、斧克槍、槍克劍（克制時傷害 <b>+1</b>、推擠 <b>+1</b>；被克制時傷害 <b>-1</b> 最低 1）；弓與魔法不參與。森林移動消耗 <b>2</b>，遠程攻擊受掩護 <b>-1</b>。</p>
-        <p><b>5. 勝負條件：</b>守住聖火祭壇 <b>4 回合</b>，或<b>提前殲滅場上全部敵人</b>即刻勝利（無須等第 3 回合增援）。守護值歸零或全隊倒下則失敗。</p>
+        <p><b>4. 武器三角、地形與火焰：</b>劍克斧、斧克槍、槍克劍（克制時傷害 <b>+1</b>、推擠 <b>+1</b>；被克制時傷害 <b>-1</b> 最低 1）；弓與魔法不參與。森林移動消耗 <b>2</b>，遠程攻擊受掩護 <b>-1</b>。領主「烈焰斬」不直接點燃地面，但將敵人推入燃燒格可使其獲燃燒狀態；魔道士與火焰法師則可點燃目標格。</p>
+        <p><b>5. 勝負條件：</b>依各關卡任務守住聖火祭壇／城鎮指定回合數，或<b>提前殲滅場上全部敵人</b>即刻勝利（第 5 關須於 7 回合內擊敗卡爾斯）。守護值歸零或全隊倒下則失敗。</p>
       </div>
     </div>
   `;

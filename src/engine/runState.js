@@ -90,12 +90,17 @@ export function processStageClear(run, battleState) {
   if (isBossStage) {
     run.outcome = 'victory';
     run.phase = 'RESULT';
-    return { stageEmber, isPerfect, finished: true };
+    return { stageEmber, isPerfect, guardianRestored: 0, finished: true };
   }
+
+  // 難度調整方案 B：過關基礎修復（每過一關守護值回復 1 點，不超過初始上限）
+  const beforeRestore = run.guardian;
+  run.guardian = Math.min(run.guardianInitial, run.guardian + 1);
+  const guardianRestored = run.guardian - beforeRestore;
 
   run.currentUpgradeChoices = drawUpgradeChoices(run);
   run.phase = 'UPGRADE_CHOICE';
-  return { stageEmber, isPerfect, finished: false };
+  return { stageEmber, isPerfect, guardianRestored, finished: false };
 }
 
 /**

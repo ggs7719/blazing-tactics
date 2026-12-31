@@ -104,7 +104,7 @@ export function renderLobbyScreen(container, { lobby, hasSavedRun, settings, cor
 /**
  * 畫面 2：選人（4 位英雄選 3 人出戰，規格書 5.6 / 9.2）
  */
-export function renderHeroSelectScreen(container, selectedHeroIds, permanentUpgrades, handlers) {
+export function renderHeroSelectScreen(container, selectedHeroIds, permanentUpgrades, handlers, notice = '') {
   const hpBonus = (permanentUpgrades.body_training ?? 0) > 0 ? 1 : 0;
   const cardsHtml = ALL_HERO_IDS.map((id) => {
     const def = HERO_DEFS[id];
@@ -131,6 +131,7 @@ export function renderHeroSelectScreen(container, selectedHeroIds, permanentUpgr
     <div class="screen-center-shell">
       <div class="prebattle-card">
         <div class="prebattle-title">⚔ 選擇本輪出戰英雄（請選 3 位：${selectedHeroIds.length}/3）</div>
+        ${notice ? `<div class="hero-select-notice">${notice}</div>` : ''}
         <div class="prebattle-grid">${cardsHtml}</div>
         <div class="prebattle-actions">
           <button class="btn" id="btn-back-lobby">回大廳</button>

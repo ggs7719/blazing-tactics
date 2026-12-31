@@ -100,10 +100,10 @@ export function renderBoard(container, state, onTileClick, options = {}) {
   const targetPreviewKey = preview ? `${preview.targetPos.x},${preview.targetPos.y}` : null;
   const aoeSet = new Set((preview?.aoeTiles ?? []).map((p) => `${p.x},${p.y}`));
   const pushLandingKey =
-    preview?.pushSim && !preview.targetWillDie ? `${preview.pushSim.to.x},${preview.pushSim.to.y}` : null;
-  const pushHasCollision = Boolean(!preview?.targetWillDie && preview?.pushSim?.collision);
+    preview?.pushSim && !preview.lethalByAttack ? `${preview.pushSim.to.x},${preview.pushSim.to.y}` : null;
+  const pushHasCollision = Boolean(!preview?.lethalByAttack && preview?.pushSim?.collision);
   const blockerCollisionKey =
-    !preview?.targetWillDie && preview?.pushSim?.collision?.type === 'unit'
+    !preview?.lethalByAttack && preview?.pushSim?.collision?.type === 'unit'
       ? `${preview.pushSim.collision.x},${preview.pushSim.collision.y}`
       : null;
   const newIntentSet = new Set(
@@ -321,7 +321,7 @@ export function renderBoard(container, state, onTileClick, options = {}) {
         if (unit.burningTicks > 0) {
           const uBurn = document.createElement('span');
           uBurn.className = 'unit-burn-tag';
-          uBurn.textContent = `🔥${unit.burningTicks}`;
+          uBurn.textContent = tile.burningTicks > 0 ? `身🔥${unit.burningTicks}` : `🔥${unit.burningTicks}`;
           slot.appendChild(uBurn);
         }
 

@@ -104,7 +104,14 @@ export function computeSingleEnemyIntent(state, enemy) {
   const isKarlsSweep = Boolean(enemy.isBoss && enemy.intentCount > 0 && enemy.intentCount % 3 === 0);
   const attackSpec = isKarlsSweep ? enemy.sweepAttack : enemy.attack;
 
+  // 難度調整方案 C：火焰法師對建築鄰格點火冷卻（每 2 回合最多對建築旁點火 1 次）
+  const canIgniteStructure = !(enemy.igniteCooldown > 0);
+  if (enemy.igniteCooldown > 0) {
+    enemy.igniteCooldown -= 1;
+  }
+
   for (const priorityType of enemy.priority) {
+    if (priorityType === 'structure_adjacent' && !canIgniteStructure) continue;
     const targets = getTargetsForPriority(state, priorityType);
     if (targets.length === 0) continue;
 
@@ -137,6 +144,10 @@ export function computeSingleEnemyIntent(state, enemy) {
       const lockedOffsets = isKarlsSweep && lockedDir
         ? buildKarlsSweepOffsets(lockedDir)
         : [{ dx: chosen.target.x - chosen.movePos.x, dy: chosen.target.y - chosen.movePos.y }];
+
+      if (priorityType === 'structure_adjacent') {
+        enemy.igniteCooldown = 1;
+      }
 
       return {
         moveTo: { x: chosen.movePos.x, y: chosen.movePos.y },

@@ -79,6 +79,7 @@ let corruptedNotice = savedRunRes.corrupted;
 // screen: 'LOBBY' | 'HERO_SELECT' | 'DEPLOY' | 'BATTLE' | 'UPGRADE_CHOICE' | 'RESULT'
 let screen = 'LOBBY';
 let heroSelection = [...DEFAULT_HERO_IDS];
+let heroSelectNotice = '';
 let run = null;
 let state = null;
 let turnStartSnapshot = null;
@@ -860,24 +861,31 @@ function renderApp() {
         onToggleHero: (heroId) => {
           if (heroSelection.includes(heroId)) {
             heroSelection = heroSelection.filter((id) => id !== heroId);
+            heroSelectNotice = '';
           } else if (heroSelection.length < 3) {
             heroSelection = [...heroSelection, heroId];
+            heroSelectNotice = '';
+          } else {
+            heroSelectNotice = '已選滿 3 位出戰英雄，請先取消其中一位再更換！';
           }
           renderApp();
         },
         onBackLobby: () => {
+          heroSelectNotice = '';
           screen = 'LOBBY';
           renderApp();
         },
         onConfirmHeroes: () => {
           if (heroSelection.length !== 3) return;
+          heroSelectNotice = '';
           run = createRunState({
             heroIds: heroSelection,
             permanentUpgrades: lobby.permanentUpgrades
           });
           prepareStageDeploy();
         }
-      }
+      },
+      heroSelectNotice
     );
     return;
   }

@@ -262,13 +262,12 @@ export function runEnemyIntentPhase(state) {
     if (spawnPos) {
       const order = state.enemies.filter((e) => e.alive).length + 1;
       const unit = makeEnemyInstance(rein.type, spawnPos, state.nextEnemySeq++, order);
+      unit.spawnedFrom = { x: spawnPos.x, y: spawnPos.y };
       const tile = getTile(state, spawnPos.x, spawnPos.y);
       if (tile && tile.burningTicks > 0) {
         unit.burningTicks = 2;
       }
       state.enemies.push(unit);
-      state.lastTurnReinforcements.push({ name: unit.name, x: spawnPos.x, y: spawnPos.y });
-      state.logs.push(`第 ${state.turn} 回合增援：${unit.name} 登場於 (${spawnPos.x},${spawnPos.y})`);
     }
   }
 
@@ -302,6 +301,18 @@ export function runEnemyIntentPhase(state) {
       if (from.x !== enemy.x || from.y !== enemy.y) {
         moveRecords.push({ enemyId: enemy.id, from, to: { x: enemy.x, y: enemy.y } });
       }
+    }
+
+    if (enemy.spawnedFrom) {
+      const movedText =
+        enemy.x !== enemy.spawnedFrom.x || enemy.y !== enemy.spawnedFrom.y
+          ? `並移動至 (${enemy.x},${enemy.y})`
+          : '';
+      state.lastTurnReinforcements.push({ name: enemy.name, x: enemy.x, y: enemy.y });
+      state.logs.push(
+        `第 ${state.turn} 回合增援：${enemy.name} 登場於 (${enemy.spawnedFrom.x},${enemy.spawnedFrom.y})${movedText}`
+      );
+      delete enemy.spawnedFrom;
     }
   });
 
@@ -549,6 +560,7 @@ export function previewAttack(state, attackerId, targetPos, useSkill = false) {
     pushDir,
     pushSim,
     totalTargetDamage,
+    lethalByAttack,
     targetWillDie,
     newEnemyIntentTiles
   };
@@ -619,6 +631,7 @@ function previewHeroSkill(state, attacker, targetPos) {
       pushDir: pullDir,
       pushSim,
       totalTargetDamage,
+      lethalByAttack: lethalBySkill,
       targetWillDie,
       newEnemyIntentTiles
     };
@@ -704,6 +717,7 @@ function previewHeroSkill(state, attacker, targetPos) {
       pushDir,
       pushSim,
       totalTargetDamage,
+      lethalByAttack: lethalBySkill,
       targetWillDie,
       newEnemyIntentTiles
     };

@@ -283,7 +283,23 @@ describe('一輪流程、升級與存檔（規格書第 2、8、10.3 章）', ()
     expect(preview.pushSim).toBeNull();
     expect(preview.newEnemyIntentTiles).toEqual([]);
 
-    // 模擬完整 5 關一輪流程
+    // 測試撞擊補刀預覽：攻擊傷害不足但撞擊 -1 擊殺時應保留 pushSim 且 lethalByAttack=false
+    const stateColKill = makeCleanStage1State();
+    const cLord = stateColKill.heroes.find((h) => h.defId === 'lord');
+    const cEnemy = stateColKill.enemies.find((e) => e.defId === 'sword' || e.weapon === 'sword') ?? stateColKill.enemies[0];
+    cEnemy.hp = 3;
+    cEnemy.weapon = 'sword';
+    cEnemy.x = 1;
+    cEnemy.y = 4;
+    cLord.x = 2;
+    cLord.y = 4;
+    const colPreview = previewAttack(stateColKill, cLord.id, { x: 1, y: 4 }, false);
+    expect(colPreview.damage).toBe(2);
+    expect(colPreview.lethalByAttack).toBe(false);
+    expect(colPreview.targetWillDie).toBe(true);
+    expect(colPreview.pushSim?.collision).toBeTruthy();
+
+    // 模擬完整 5 關一輪流程（含 B 過關守護 +1 與 C 法師點火冷卻）
     const run = createRunState({ heroIds: ['lord', 'knight', 'archer'], seed: 2026 });
     applyRunUpgrade(run, 'archer_water', 'archer');
     const archerRoster = run.roster.find((h) => h.defId === 'archer');
@@ -297,7 +313,7 @@ describe('一輪流程、升級與存檔（規格書第 2、8、10.3 章）', ()
         stage: ALL_STAGES[s],
         heroIds: ['lord', 'knight', 'archer'],
         heroRoster: run.roster,
-        guardian: run.guardian,
+        guardian: Math.max(1, run.guardian - 2), // 模擬每關扣 2 點守護後過關
         seed: 2026 + s
       });
       // 模擬殲滅所有敵人過關
@@ -308,13 +324,14 @@ describe('一輪流程、升級與存檔（規格書第 2、8、10.3 章）', ()
       const clearRes = processStageClear(run, b);
       guardianTrace.push(run.guardian);
       if (!clearRes.finished) {
+        expect(clearRes.guardianRestored).toBe(1);
         const choices = drawUpgradeChoices(run, s);
         applyRunUpgrade(run, choices[0].id, 'lord');
       } else {
         expect(run.outcome).toBe('victory');
       }
     }
-    expect(guardianTrace).toHaveLength(5);
+    expect(guardianTrace).toEqual([7, 6, 5, 4, 2]);
     expect(run.clearedStages).toBe(5);
   });
 });
